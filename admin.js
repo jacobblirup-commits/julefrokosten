@@ -937,38 +937,27 @@
   }
 
   function renderPoints() {
-    main.appendChild(publishCard(true));
-    main.appendChild(scheduleCard());
-    const boxes = D.players.map((p) => ({ p, cb: el("input", { type: "checkbox" }) }));
-    const reason = el("input", { type: "text", placeholder: "Hvorfor? (fx 'Mødte op til tiden')", maxlength: 200 });
-    const custom = el("input", { type: "number", placeholder: "Andet antal", step: 1 });
-    const selected = () => boxes.filter((b) => b.cb.checked).map((b) => b.p.id);
-    const give = async (n) => {
-      const ids = selected();
-      if (!ids.length) return toast("Vælg mindst én spiller");
-      if (!n) return toast("Vælg et antal");
-      try {
-        for (const id of ids) await rpc("admin_award", { p_player: id, p_amount: n, p_reason: reason.value.trim(), p_question: null });
-        toast((n > 0 ? "+" : "") + n + " til " + (ids.length === D.players.length ? "alle" : ids.map(first).join(", ")));
-        load(true);
-      } catch (e) { /* toast vist */ }
-    };
-    const list = el("div", { class: "pick-list" }, boxes.map((b) => el("label", { class: "chk pl" }, [b.cb, " " + b.p.name])));
-    main.appendChild(el("div", { class: "card form" }, [
-      el("h3", { text: "🏆 Giv eller tag point" }),
-      el("div", { class: "row" }, [
-        el("b", { class: "grow", text: "Hvem?" }),
-        el("button", { class: "btn small ghost", text: "Vælg alle", onclick: () => boxes.forEach((b) => { b.cb.checked = true; }) }),
-        el("button", { class: "btn small ghost", text: "Ingen", onclick: () => boxes.forEach((b) => { b.cb.checked = false; }) })
-      ]),
-      list, reason,
-      el("div", { class: "quick" }, [1, 2, 3, -1, -2, -5].map((n) =>
-        el("button", { class: "btn small " + (n < 0 ? "secondary" : ""), text: (n > 0 ? "+" : "") + n, onclick: () => give(n) }))),
-      el("div", { class: "row" }, [el("div", { class: "grow" }, [custom]), el("button", { class: "btn small", text: "Giv", onclick: () => give(Number(custom.value)) })])
-    ]));
-
+    // 1. Stillingen øverst med status for offentliggørelse
+    const pendList = unpublished();
+    const n = pendList.length;
+    const at = D.settingsMap.score_published_at;
+    const atTxt = !isNaN(parseTs(at)) ? fmtWhen(new Date(parseTs(at)).toISOString()) : "–";
     main.appendChild(el("h2", { class: "page-title", text: "Stilling" }));
-    main.appendChild(el("p", { class: "page-sub", text: unpublished().length ? "Inkl. point, der ikke er offentliggjort endnu – spillerne ser den først, når du offentliggør" : "Sådan ser spillerne stillingen lige nu" }));
+    const msg = el("input", { type: "checkbox", checked: true });
+    main.appendChild(n
+      ? el("div", { class: "card score-status pending" }, [
+          el("b", { text: "⚠️ Ikke opdateret – " + n + (n === 1 ? " ny pointgivning" : " nye pointgivninger") + " vises ikke for spillerne endnu" }),
+          el("div", { class: "sub", text: "Spillerne ser stillingen fra " + atTxt + ". Nedenfor ser du den med de nye point." }),
+          el("label", { class: "chk" }, [msg, " Send også beskeden \"Stillingen er opdateret 🏆\""]),
+          el("button", { class: "btn", text: "Offentliggør stillingen nu", onclick: () =>
+            act("admin_publish_scores", { p_message: msg.checked ? "Stillingen er opdateret 🏆 Tjek fanen 'Stilling'." : "" }, "Stillingen er offentliggjort 🏆") })
+        ])
+      : el("div", { class: "card score-status ok" }, [
+          el("b", { text: "✅ Opdateret – spillerne ser den nyeste stilling" }),
+          el("div", { class: "sub", text: "Senest offentliggjort " + atTxt })
+        ]));
+    const pendBy = new Map();
+    for (const p of pendList) pendBy.set(p.player_id, (pendBy.get(p.player_id) || 0) + p.amount);
     const tt = totals().map((r) => ({ id: r.id, pts: r.pts, name: name(r.id) })).sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
     const medals = ["🥇", "🥈", "🥉"];
     const mx = tt.length ? tt[0].pts : 0, mn = tt.length ? tt[tt.length - 1].pts : 0;
@@ -979,6 +968,7 @@
     tt.forEach((r, i) => {
       if (r.pts !== prev) { rank = i; prev = r.pts; }
       const isTop = anyPts && r.pts === mx, last = anyPts && r.pts === mn;
+      const pd = pendBy.get(r.id) || 0;
       board.appendChild(el("li", { class: (isTop ? "top " : "") + (last ? "last" : "") }, [
         el("span", { class: "rank", text: isTop ? "👑" : last ? "💩" : medals[rank] || String(rank + 1) }),
         el("span", { class: "name" }, [
@@ -986,11 +976,44 @@
           isTop ? el("small", { class: "tag-line", text: "🏆 " + (((D.players.find((x) => x.id === r.id) || {}).leader_text) || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
           last ? el("small", { class: "tag-line", text: (D.settingsMap || {}).last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
         ]),
+        pd ? el("span", { class: "pend-delta", text: (pd > 0 ? "+" : "") + pd + " ikke vist" }) : null,
         el("span", { class: "score", text: String(r.pts) })
       ]));
     });
     main.appendChild(board);
 
+    // 2. Giv eller tag point (kompakt)
+    const boxes = D.players.map((p) => ({ p, cb: el("input", { type: "checkbox" }) }));
+    const reason = el("input", { type: "text", placeholder: "Hvorfor? (fx 'Mødte op til tiden')", maxlength: 200 });
+    const custom = el("input", { type: "number", placeholder: "Antal", step: 1 });
+    const selected = () => boxes.filter((b) => b.cb.checked).map((b) => b.p.id);
+    const give = async (v) => {
+      const ids = selected();
+      if (!ids.length) return toast("Vælg mindst én spiller");
+      if (!v) return toast("Vælg et antal");
+      try {
+        for (const id of ids) await rpc("admin_award", { p_player: id, p_amount: v, p_reason: reason.value.trim(), p_question: null });
+        toast((v > 0 ? "+" : "") + v + " til " + (ids.length === D.players.length ? "alle" : ids.map(first).join(", ")));
+        load(true);
+      } catch (e) { /* toast vist */ }
+    };
+    main.appendChild(el("div", { class: "card form give-card" }, [
+      el("div", { class: "row" }, [
+        el("h3", { class: "grow", text: "🏆 Giv eller tag point" }),
+        el("button", { class: "link dark", text: "Alle", onclick: () => boxes.forEach((b) => { b.cb.checked = true; }) }),
+        el("button", { class: "link dark", text: "Ingen", onclick: () => boxes.forEach((b) => { b.cb.checked = false; }) })
+      ]),
+      el("div", { class: "chips" }, boxes.map((b) => el("label", { class: "chip" }, [b.cb, el("span", { text: first(b.p.id) })]))),
+      reason,
+      el("div", { class: "give-row" }, [1, 2, 3, -1, -2, -5].map((v) =>
+        el("button", { class: "btn small " + (v < 0 ? "secondary" : ""), text: (v > 0 ? "+" : "") + v, onclick: () => give(v) }))
+        .concat([custom, el("button", { class: "btn small", text: "Giv", onclick: () => give(Number(custom.value)) })]))
+    ]));
+
+    // 3. Planlagte opdateringer af stillingen
+    main.appendChild(scheduleCard());
+
+    // 4. Alle point
     const log = el("div", { class: "card" }, [el("h3", { text: "Alle point" })]);
     if (!D.points.length) log.appendChild(el("p", { class: "sub", text: "Ingen point endnu." }));
     const pend = new Set(unpublished().map((p) => p.id));

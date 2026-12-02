@@ -474,3 +474,19 @@ body.no-scroll { overflow: hidden; }
 @media (min-width: 1000px) { .grid { grid-template-columns: repeat(4, 1fr); } }
 .grid figure.hidden-photo { outline: 3px dashed #d4a300; }
 .grid figcaption .pill { align-self: flex-start; margin-top: 4px; white-space: normal; }
+
+/* Point-fanen */
+.score-status { padding: 12px 14px; }
+.score-status.ok { border-left: 6px solid #2e8b57; }
+.score-status.pending { border-left: 6px solid var(--gold); }
+.score-status .btn { margin-top: 8px; }
+.score-status label.chk { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 8px 0 0; }
+.board .pend-delta { font-size: 12px; font-weight: 800; color: #8a6d00; background: #fff3c4; border-radius: 999px; padding: 2px 8px; margin-right: 8px; white-space: nowrap; }
+.give-card h3 { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 2px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.chip input { width: 18px; height: 18px; margin: 0; }
+.chip:has(input:checked) { background: #fde7ea; border-color: var(--red); }
+.give-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.give-row .btn { margin: 0; min-width: 46px; }
+.give-row input { width: 80px; }
