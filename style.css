@@ -418,3 +418,11 @@ body.no-scroll { overflow: hidden; }
 .mission-row { align-items: center; gap: 8px; margin-top: 6px; }
 .mission-row input { padding: 6px 8px; }
 .mission-admin .btn.ghost { color: #f3ead7; border-color: rgba(243,234,215,.5); background: transparent; }
+
+/* Master: afsluttede opgaver foldet sammen */
+.list-head { margin: 14px 2px 4px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+.done-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "t c" "s c"; gap: 2px 10px; width: 100%; text-align: left; background: rgba(0,0,0,.04); border: 1px solid rgba(0,0,0,.08); border-radius: 10px; padding: 9px 12px; margin: 5px 0; font: inherit; color: inherit; cursor: pointer; }
+.done-row.open { grid-template-areas: "t c"; background: rgba(0,0,0,.08); }
+.done-title { grid-area: t; font-weight: 700; }
+.done-sum { grid-area: s; font-size: 13px; opacity: .75; }
+.done-chev { grid-area: c; align-self: center; opacity: .6; }

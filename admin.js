@@ -129,6 +129,32 @@
   }
 
   // ---------- Styring ----------
+  const expandedDone = new Set();
+  const KIND_ICON = { quiz: "❓", poll: "🗳️", text: "✍️", photo: "📸", info: "ℹ️" };
+  function doneTitle(q) {
+    return (q.target_player_id ? "🕵️ " : (KIND_ICON[q.kind] || "•") + " ") + (q.title || (q.prompt || "").split("\n")[0].slice(0, 50))
+      + (q.release_at ? " · " + new Date(q.release_at).toLocaleDateString("da-DK", { day: "numeric", month: "short" }) : "");
+  }
+  function doneSummary(q) {
+    const joined = D.players.filter((p) => p.joined_at).length;
+    const ans = D.answers.filter((a) => a.question_id === q.id && (a.photo_url || (a.answer || "") !== ""));
+    if (q.target_player_id) return firstName(q.target_player_id) + " · " + (q.mission_result === "done" ? "✅ Fuldført" : "❌ Ikke fuldført");
+    if (q.kind === "info") return "Info";
+    const parts = [ans.length + " af " + joined + " svar"];
+    if (q.vote_state === "closed") {
+      const cnt = {};
+      for (const v of (D.votes || []).filter((v) => v.question_id === q.id)) cnt[v.target_id] = (cnt[v.target_id] || 0) + 1;
+      const top = Math.max(0, ...Object.values(cnt));
+      const win = Object.keys(cnt).filter((k) => cnt[k] === top && top > 0).map((k) => firstName(Number(k)));
+      if (win.length) parts.push("🏆 " + win.join(", "));
+    }
+    if (q.kind === "quiz" && q.correct !== null && q.correct !== undefined) {
+      const right = ans.filter((a) => a.answer === String(q.correct)).length;
+      parts.push(right + " rigtige");
+    }
+    return parts.join(" · ");
+  }
+
   function renderControl() {
     const pc = publishCard(false);
     if (pc) main.appendChild(pc);
@@ -142,6 +168,63 @@
     }
     if (editing && editing.type === "round" && editing.id === null) main.appendChild(el("div", { class: "card" }, [roundForm({})]));
     else main.appendChild(el("button", { class: "btn wide new-task", text: "➕ Ny runde", onclick: () => startEdit({ type: "round", id: null }) }));
+
+    // Runder med opgaver
+    for (const r of D.rounds) {
+      const qs = D.questions.filter((q) => q.round_id === r.id);
+      const card = el("div", { class: "card" });
+      if (editing && editing.type === "round" && editing.id === r.id) card.appendChild(roundForm(r));
+      else card.appendChild(el("div", { class: "row" }, [
+        el("h3", { class: "grow", text: "🎯 " + r.title }),
+        el("button", { class: "btn small ghost", text: "Ret runde", onclick: () => startEdit({ type: "round", id: r.id }) })
+      ]));
+      if (r.intro && !(editing && editing.type === "round" && editing.id === r.id)) card.appendChild(el("p", { class: "sub", text: r.intro }));
+
+      // Åbne først, så kommende (næste øverst), afsluttede nederst og sammenfoldet (nyeste øverst)
+      const done = (q) => closedEff(q) && q.vote_state !== "open"
+        && !(q.vote_enabled && !q.vote_state && q.vote_close_at && isFuture(q.vote_close_at))
+        && !(q.target_player_id && !q.mission_result);
+      const openQs = qs.filter((q) => relEff(q) && !done(q));
+      const nextQs = qs.filter((q) => !relEff(q));
+      const doneQs = qs.filter((q) => relEff(q) && done(q)).reverse();
+      const put = (q) => {
+        if (editing && editing.type === "question" && editing.id === q.id) card.appendChild(questionForm(q));
+        else card.appendChild(questionItem(q));
+      };
+      if (openQs.length) { card.appendChild(el("p", { class: "list-head", text: "🟢 Åbne nu" })); openQs.forEach(put); }
+      if (nextQs.length) { card.appendChild(el("p", { class: "list-head", text: "⏳ Kommende" })); nextQs.forEach(put); }
+      if (doneQs.length) {
+        card.appendChild(el("p", { class: "list-head", text: "✔️ Afsluttede" }));
+        for (const q of doneQs) {
+          const isEditing = editing && editing.type === "question" && editing.id === q.id;
+          if (isEditing || expandedDone.has(q.id)) {
+            card.appendChild(el("button", { class: "done-row open", onclick: () => { expandedDone.delete(q.id); if (isEditing) editing = null; render(true); } }, [
+              el("span", { class: "done-title", text: doneTitle(q) }), el("span", { class: "done-chev", text: "▲" })]));
+            put(q);
+          } else {
+            card.appendChild(el("button", { class: "done-row", onclick: () => { expandedDone.add(q.id); render(true); } }, [
+              el("span", { class: "done-title", text: doneTitle(q) }),
+              el("span", { class: "done-sum", text: doneSummary(q) }),
+              el("span", { class: "done-chev", text: "▼" })]));
+          }
+        }
+      }
+      if (editing && editing.type === "question" && editing.id === null && !editing.top && editing.round_id === r.id) {
+        card.appendChild(questionForm(editing.copyFrom ? copyOf(editing.copyFrom) : { round_id: r.id, kind: editing.kind }));
+      } else {
+        const hidden = qs.filter((q) => !relEff(q) && !isFuture(q.release_at));
+        card.appendChild(el("div", { class: "row" }, [
+          el("button", { class: "btn small ghost", text: "+ Opgave i denne runde", onclick: () => startEdit({ type: "question", id: null, round_id: r.id }) }),
+          hidden.length > 1 ? el("button", { class: "btn small secondary", text: "Frigiv alle skjulte nu", onclick: async () => {
+            for (const q of hidden) await rpc("admin_set_question", { p_id: q.id, p_released: true, p_closed: false });
+            toast("Frigivet"); load(true);
+          } }) : null
+        ]));
+      }
+      main.appendChild(card);
+    }
+
+
     // Program
     const prog = el("div", { class: "card" }, [el("h3", { text: "🗺️ Program lørdag d. 12. december" }),
       el("p", { class: "sub", text: "Spillerne ser kun de punkter, der er vist. Resten afslører du undervejs, eller du sætter et tidspunkt." })]);
@@ -163,37 +246,6 @@
     if (editing && editing.type === "stop" && editing.id === null) prog.appendChild(stopForm({}));
     else prog.appendChild(el("button", { class: "btn small ghost", text: "+ Programpunkt", onclick: () => startEdit({ type: "stop", id: null }) }));
     main.appendChild(prog);
-
-    // Runder med opgaver
-    for (const r of D.rounds) {
-      const qs = D.questions.filter((q) => q.round_id === r.id);
-      const card = el("div", { class: "card" });
-      if (editing && editing.type === "round" && editing.id === r.id) card.appendChild(roundForm(r));
-      else card.appendChild(el("div", { class: "row" }, [
-        el("h3", { class: "grow", text: "🎯 " + r.title }),
-        el("button", { class: "btn small ghost", text: "Ret runde", onclick: () => startEdit({ type: "round", id: r.id }) })
-      ]));
-      if (r.intro && !(editing && editing.type === "round" && editing.id === r.id)) card.appendChild(el("p", { class: "sub", text: r.intro }));
-
-      for (const q of qs) {
-        if (editing && editing.type === "question" && editing.id === q.id) card.appendChild(questionForm(q));
-        else card.appendChild(questionItem(q));
-      }
-      if (editing && editing.type === "question" && editing.id === null && !editing.top && editing.round_id === r.id) {
-        card.appendChild(questionForm(editing.copyFrom ? copyOf(editing.copyFrom) : { round_id: r.id, kind: editing.kind }));
-      } else {
-        const hidden = qs.filter((q) => !relEff(q) && !isFuture(q.release_at));
-        card.appendChild(el("div", { class: "row" }, [
-          el("button", { class: "btn small ghost", text: "+ Opgave i denne runde", onclick: () => startEdit({ type: "question", id: null, round_id: r.id }) }),
-          hidden.length > 1 ? el("button", { class: "btn small secondary", text: "Frigiv alle skjulte nu", onclick: async () => {
-            for (const q of hidden) await rpc("admin_set_question", { p_id: q.id, p_released: true, p_closed: false });
-            toast("Frigivet"); load(true);
-          } }) : null
-        ]));
-      }
-      main.appendChild(card);
-    }
-
   }
 
   // Secret Mission: masteren registrerer selv, om den er fuldført
@@ -702,6 +754,9 @@
         el("p", { class: "sub", text: "Brug minus for straf, fx −1. 0 = ingenting. Ekstra-point lægges oven i: den hurtigste med rigtigt svar får begge dele." })
       ]));
     }
+    const showRules = el("input", { type: "checkbox", checked: q.show_rules !== false });
+    if (kindVal !== "info") parts.push(el("label", { class: "chk" }, [showRules,
+      " Vis pointreglerne automatisk for spillerne (under opgaveteksten – og før Start ved opgaver på tid). Point på 0 vises ikke."]));
 
     const save = async () => {
       if (!prompt.value.trim()) return toast("Skriv en tekst");
@@ -741,6 +796,7 @@
           await rpc("admin_set_vote_points", { p_id: savedId || q.id, p_points: voteOn.checked ? (Number(votePts.value) || 0) : 0 });
         }
         await rpc("admin_set_secret", { p_id: savedId || q.id, p_player: target.value ? Number(target.value) : null, p_reveal: !!target.value && reveal.checked });
+        if (kindVal !== "info") await rpc("admin_set_show_rules", { p_id: savedId || q.id, p_on: showRules.checked });
         if (kindVal !== "info") await rpc("admin_set_auto_publish", { p_id: savedId || q.id, p_on: autoPub.checked });
         if (kindVal !== "info") await rpc("admin_set_point_rules", {
           p_id: savedId || q.id, p_correct: Number(points.value) || 0, p_wrong: kindVal === "quiz" ? (Number(pWrong.value) || 0) : 0,
