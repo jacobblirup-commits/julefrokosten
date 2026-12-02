@@ -1,11 +1,11 @@
-"""Dommerkomitéens kendelse – fast skabelon til protester i julefrokost-spillet.
+"""Masterens kendelse – fast skabelon til protester i julefrokost-spillet.
 
 Opbygning (altid den samme):
-  ⚖️ DOMMERKOMITÉEN ⚖️
+  ⚖️ MASTEREN ⚖️
   KENDELSE I SAGEN
   <Klager> mod <Opgave>            (rød undertitel)
   Klagers påstand:   <påstand>     (det forkerte tal streget ud med rødt)
-  Dommerkomitéen:    <begrundelse>
+  Masteren:          <begrundelse>
   <grøn forklaringslinje>
   <midterfelt: illustration der viser facit – fx kalender med gavedage>
   <mørk boks med facit ✔>
@@ -48,13 +48,13 @@ def svg(c):
 <rect width="1080" height="1080" fill="#0f2a1f"/>
 <g transform="rotate(-1.2 540 540)">
 <rect x="40" y="40" width="1000" height="1000" rx="18" fill="#f7f1e1" stroke="#d4af37" stroke-width="10"/>
-<text x="540" y="128" text-anchor="middle" font-size="30" font-weight="800" fill="#7a5d12" letter-spacing="6">⚖️  DOMMERKOMITÉEN  ⚖️</text>
+<text x="540" y="128" text-anchor="middle" font-size="30" font-weight="800" fill="#7a5d12" letter-spacing="6">⚖️  MASTEREN  ⚖️</text>
 <text x="540" y="200" text-anchor="middle" font-size="66" font-weight="900" fill="#1a1a1a">KENDELSE I SAGEN</text>
 <text x="540" y="262" text-anchor="middle" font-size="40" font-weight="800" fill="#c8102e">{c["klager_mod"]}</text>
 <line x1="120" y1="295" x2="960" y2="295" stroke="#d4af37" stroke-width="4"/>
 <text x="120" y="352" font-size="30" font-weight="700" fill="#333">Klagers påstand:</text>
 <text x="420" y="352" font-size="30" font-weight="900" fill="#1a1a1a">{c["paastand"]}<tspan text-decoration="line-through" fill="#c8102e">{c["paastand_forkert"]}</tspan></text>
-<text x="120" y="404" font-size="30" font-weight="700" fill="#333">Dommerkomitéen:</text>
+<text x="120" y="404" font-size="30" font-weight="700" fill="#333">Masteren:</text>
 <text x="420" y="404" font-size="30" font-weight="900" fill="#1a1a1a">{c["begrundelse"]}</text>
 <text x="540" y="478" text-anchor="middle" font-size="28" font-weight="800" fill="#2e8b57">{c["forklaring"]}</text>
 {middle()}
