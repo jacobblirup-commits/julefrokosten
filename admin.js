@@ -158,17 +158,20 @@
   function renderControl() {
     const pc = publishCard(false);
     if (pc) main.appendChild(pc);
-    main.appendChild(el("a", { class: "btn wide secondary test-link", href: location.origin + "/index.html?test=1", target: "_blank", rel: "noopener", text: "🧪 Åbn spillerappen som testspiller" }));
-    main.appendChild(shiftCard());
-    // Ny opgave (øverst)
+    // Fire hovedknapper (2x2)
     const lastRound = D.rounds.length ? D.rounds[D.rounds.length - 1].id : null;
-    if (editing && editing.type === "question" && editing.id === null && editing.top) {
-      main.appendChild(questionForm(editing.copyFrom ? copyOf(editing.copyFrom) : { round_id: editing.round_id, kind: editing.kind }));
-    } else {
-      main.appendChild(el("button", { class: "btn wide new-task", text: "➕ Ny opgave", onclick: () => startEdit({ type: "question", id: null, round_id: lastRound, top: true }) }));
-    }
-    if (editing && editing.type === "round" && editing.id === null) main.appendChild(el("div", { class: "card" }, [roundForm({})]));
-    else main.appendChild(el("button", { class: "btn wide new-task", text: "➕ Ny runde", onclick: () => startEdit({ type: "round", id: null }) }));
+    const newQ = editing && editing.type === "question" && editing.id === null && editing.top;
+    const newR = editing && editing.type === "round" && editing.id === null;
+    const grid = el("div", { class: "action-grid" }, [
+      el("button", { class: "btn action-btn" + (newR ? " on" : ""), text: "➕ Ny runde", onclick: () => newR ? stopEdit() : (shiftOpen = false, startEdit({ type: "round", id: null })) }),
+      el("button", { class: "btn action-btn" + (newQ ? " on" : ""), text: "➕ Ny opgave", onclick: () => newQ ? stopEdit() : (shiftOpen = false, startEdit({ type: "question", id: null, round_id: lastRound, top: true })) }),
+      el("button", { class: "btn action-btn" + (shiftOpen ? " on" : ""), text: "⏩ Skub tidsplan", onclick: () => { shiftOpen = !shiftOpen; if (shiftOpen && (newQ || newR)) editing = null; render(true); } }),
+      el("a", { class: "btn action-btn", href: location.origin + "/index.html?test=1", target: "_blank", rel: "noopener", text: "🧪 Åbn som spiller" })
+    ]);
+    main.appendChild(grid);
+    if (newR) main.appendChild(el("div", { class: "card" }, [roundForm({})]));
+    if (newQ) main.appendChild(questionForm(editing.copyFrom ? copyOf(editing.copyFrom) : { round_id: editing.round_id, kind: editing.kind }));
+    if (shiftOpen) main.appendChild(shiftCard());
 
     // Runder med opgaver
     for (const r of D.rounds) {
