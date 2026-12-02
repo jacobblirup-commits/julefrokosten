@@ -434,3 +434,32 @@ body.no-scroll { overflow: hidden; }
 .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
 .action-grid .action-btn { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; font-size: 16px; margin: 0; }
 .action-grid .action-btn.on { box-shadow: 0 0 0 3px #f3d36b inset; }
+
+/* Point fra opgaven */
+.pts-box { margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(0,0,0,.15); }
+.pts-head { display: block; margin-bottom: 6px; }
+.pts-row { padding: 6px 0; border-bottom: 1px solid rgba(0,0,0,.06); }
+.pts-row.me { background: rgba(212,175,55,.12); border-radius: 8px; padding: 6px 8px; }
+.pts-main { display: flex; align-items: baseline; gap: 8px; }
+.pts-medal { width: 22px; display: inline-block; }
+.pts-name { flex: 1; }
+.pts-sum { font-weight: 800; color: #1d7a3a; }
+.pts-sum.neg { color: #b3261e; }
+.pts-lines { white-space: pre-line; font-size: 13px; opacity: .75; margin: 2px 0 0 30px; }
+
+/* Stilling: seneste point i kolonner */
+.pt-list { display: flex; flex-direction: column; color: #fff; font-size: 14px; }
+.pt-row { display: grid; grid-template-columns: 34px 72px 1fr auto; column-gap: 10px; align-items: baseline; padding: 9px 4px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.pt-row.me { background: rgba(212,175,55,.10); border-radius: 8px; }
+.pt-amt { text-align: right; font-variant-numeric: tabular-nums; }
+.pt-amt.pos { color: #6fd08c; }
+.pt-amt.neg { color: #ff8a80; }
+.pt-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-why { display: flex; flex-direction: column; min-width: 0; }
+.pt-what { overflow-wrap: anywhere; }
+.pt-detail { font-size: 13px; opacity: .7; overflow-wrap: anywhere; margin-top: 2px; }
+.pt-time { font-size: 12px; opacity: .6; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) {
+  .pt-row { grid-template-columns: 30px 1fr auto; grid-template-areas: "a n t" ". w w"; }
+  .pt-amt { grid-area: a; } .pt-name { grid-area: n; } .pt-time { grid-area: t; } .pt-why { grid-area: w; }
+}

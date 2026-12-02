@@ -224,7 +224,7 @@
         db.from("rounds").select("id,sort,title,intro").order("sort").order("id"),
         db.rpc("public_questions", { p_player: me || null }),
         db.from("answers").select("id,question_id,player_id,answer,photo_url,created_at").order("created_at", { ascending: false }),
-        db.from("points").select("id,player_id,amount,reason,created_at").order("created_at", { ascending: false }),
+        db.from("points").select("id,player_id,amount,reason,question_id,created_at").order("created_at", { ascending: false }),
         db.from("photos").select("id,player_id,url,caption,created_at").order("created_at", { ascending: false }),
         db.rpc("vote_data", { p_player: me || null })
       ]);
@@ -708,7 +708,43 @@
       }
     }
     if (q.vote_enabled && q.vote_state) card.appendChild(voteSection(q));
+    const ps = pointsSection(q);
+    if (ps) card.appendChild(ps);
     return card;
+  }
+
+  // Offentliggjorte point for opgaven (inkl. afstemningsvindere og masterens kommentarer)
+  function pointsSection(q) {
+    if (!isClosed(q) || q.vote_state === "open") return null;
+    const base = (q.title || "").trim();
+    const mine = (S.points || []).filter((p) => p.question_id === q.id
+      || (base && p.question_id === null && (p.reason || "").startsWith(base + " · ")));
+    if (!mine.length) return null;
+    const by = new Map();
+    const sgn = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+    for (const p of [...mine].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))) {
+      const r = by.get(p.player_id) || { pid: p.player_id, sum: 0, lines: [] };
+      r.sum += p.amount;
+      let d = p.reason || "";
+      if (base && d.startsWith(base)) d = d.slice(base.length).replace(/^\s*·\s*/, "");
+      r.lines.push(sgn(p.amount) + " · " + (d || "Point for opgaven"));
+      by.set(p.player_id, r);
+    }
+    const rows = [...by.values()].sort((a, b) => b.sum - a.sum);
+    const medal = ["🥇", "🥈", "🥉"];
+    const box = el("div", { class: "pts-box" }, [el("b", { class: "pts-head", text: "🏅 Point fra opgaven" })]);
+    rows.forEach((r, i) => {
+      const firstPlace = rows.filter((x) => x.sum > r.sum).length;
+      box.appendChild(el("div", { class: "pts-row" + (r.pid === me ? " me" : "") }, [
+        el("div", { class: "pts-main" }, [
+          el("span", { class: "pts-medal", text: r.sum > 0 && firstPlace < 3 ? medal[firstPlace] : "" }),
+          el("b", { class: "pts-name", text: playerName(r.pid).split(" ")[0] }),
+          el("span", { class: "pts-sum " + (r.sum < 0 ? "neg" : ""), text: sgn(r.sum) + " point" })
+        ]),
+        r.lines.length > 1 || !/Point for opgaven$/.test(r.lines[0]) ? el("div", { class: "pts-lines", text: r.lines.join("\n") }) : null
+      ]));
+    });
+    return box;
   }
 
   function voteSection(q) {
@@ -965,12 +1001,21 @@
     main.appendChild(board);
     if (S.points.length) {
       main.appendChild(el("h3", { text: "Seneste point" }));
-      main.appendChild(el("ul", { class: "events" }, S.points.slice(0, 30).map((p) =>
-        el("li", {}, [
-          el("b", { class: p.amount < 0 ? "neg" : "pos", text: (p.amount > 0 ? "+" : "") + p.amount }),
-          el("span", { text: " " + playerName(p.player_id).split(" ")[0] + (p.reason ? " · " + p.reason : "") }),
-          el("time", { text: fmtTime(p.created_at) })
-        ]))));
+      const when = (iso) => { const d = new Date(iso); return d.getDate() + "/" + (d.getMonth() + 1) + " " + fmtTime(iso); };
+      main.appendChild(el("div", { class: "pt-list" }, S.points.slice(0, 30).map((p) => {
+        const parts = (p.reason || "").split(" · ");
+        const what = parts.shift() || "";
+        const detail = parts.join(" · ");
+        return el("div", { class: "pt-row" + (p.player_id === me ? " me" : "") }, [
+          el("b", { class: "pt-amt " + (p.amount < 0 ? "neg" : "pos"), text: (p.amount > 0 ? "+" : p.amount < 0 ? "−" : "") + Math.abs(p.amount) }),
+          el("b", { class: "pt-name", text: playerName(p.player_id).split(" ")[0] }),
+          el("div", { class: "pt-why" }, [
+            el("span", { class: "pt-what", text: what }),
+            detail ? el("span", { class: "pt-detail", text: detail }) : null
+          ]),
+          el("time", { class: "pt-time", text: when(p.created_at) })
+        ]);
+      })));
     }
   }
 
