@@ -103,6 +103,7 @@
     else if (tab === "control") renderControl();
     else if (tab === "points") renderPoints();
     else if (tab === "msgs") renderMsgs();
+    else if (tab === "photos") renderPhotos();
     else if (tab === "settings") renderSettings();
     window.scrollTo(0, y);
     const joined = D.players.filter((p) => p.joined_at).length;
@@ -982,8 +983,8 @@
         el("span", { class: "rank", text: isTop ? "👑" : last ? "💩" : medals[rank] || String(rank + 1) }),
         el("span", { class: "name" }, [
           r.name,
-          isTop ? el("small", { class: "tag-line", text: "🏆 " + firstTitles[(r.id || 0) % firstTitles.length] }) : null,
-          last ? el("small", { class: "tag-line", text: "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
+          isTop ? el("small", { class: "tag-line", text: "🏆 " + (((D.players.find((x) => x.id === r.id) || {}).leader_text) || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
+          last ? el("small", { class: "tag-line", text: (D.settingsMap || {}).last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
         ]),
         el("span", { class: "score", text: String(r.pts) })
       ]));
@@ -1096,17 +1097,49 @@
     }
     main.appendChild(list);
 
-    const photos = D.photos || [];
-    const pc = el("div", { class: "card" }, [el("h3", { text: "📸 Billeder delt af spillerne" })]);
-    if (!photos.length) pc.appendChild(el("p", { class: "sub", text: "Ingen endnu." }));
-    for (const p of photos) {
-      pc.appendChild(el("div", { class: "ans" }, [
-        el("a", { href: p.url, target: "_blank", rel: "noopener" }, [el("img", { src: p.url, alt: "" })]),
-        el("div", { class: "grow" }, [el("b", { text: first(p.player_id) }), p.caption ? el("div", { text: p.caption }) : null, el("div", { class: "sub", text: fmtDayTime(p.created_at) })]),
-        el("button", { class: "btn small ghost", text: "Slet", onclick: () => { if (confirm("Slet billedet for alle?")) act("admin_delete_photo", { p_id: p.id }, "Slettet"); } })
+  }
+
+  // ---------- Billeder ----------
+  let photoFilter = "all";
+  function renderPhotos() {
+    const qName = (q) => q ? (q.title || (q.prompt || "").split("\n")[0].slice(0, 50)) : "";
+    const items = [
+      ...(D.photos || []).map((p) => ({ url: p.url, player: p.player_id, text: p.caption, at: p.created_at, id: p.id, shared: true })),
+      ...D.answers.filter((a) => a.photo_url).map((a) => {
+        const q = D.questions.find((x) => x.id === a.question_id);
+        return { url: a.photo_url, player: a.player_id, text: qName(q), at: a.created_at, taken: a.taken_at, qid: a.question_id, hidden: q ? !closedEff(q) : false };
+      })
+    ].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+
+    const tasksWithPhotos = [...new Set(items.filter((i) => i.qid).map((i) => i.qid))]
+      .map((id) => D.questions.find((q) => q.id === id)).filter(Boolean);
+    const sel = el("select", { onchange: () => { photoFilter = sel.value; render(true); } }, [
+      el("option", { value: "all", text: "Alle billeder (" + items.length + ")" }),
+      el("option", { value: "shared", text: "Delt af spillerne (" + items.filter((i) => i.shared).length + ")" })
+    ].concat(tasksWithPhotos.map((q) => el("option", { value: "q" + q.id, text: qName(q) + " (" + items.filter((i) => i.qid === q.id).length + ")" }))));
+    sel.value = photoFilter;
+    const shown = items.filter((i) => photoFilter === "all" || (photoFilter === "shared" ? i.shared : "q" + i.qid === photoFilter));
+
+    main.appendChild(el("div", { class: "card form" }, [
+      el("h3", { text: "📸 Billeder" }),
+      el("p", { class: "sub", text: "Alle billeder – også fra opgaver, der stadig er åbne. Spillerne ser først opgavebilleder, når opgaven lukker." }),
+      sel
+    ]));
+    if (!shown.length) { main.appendChild(el("p", { class: "muted light", text: "Ingen billeder endnu" })); return; }
+    const grid = el("div", { class: "grid" });
+    for (const it of shown) {
+      grid.appendChild(el("figure", { class: it.hidden ? "hidden-photo" : "" }, [
+        el("a", { href: it.url, target: "_blank", rel: "noopener" }, [el("img", { src: it.url, alt: "", loading: "lazy" })]),
+        el("figcaption", {}, [
+          el("b", { text: first(it.player) }),
+          it.text ? el("span", { text: it.text }) : null,
+          el("span", { class: "sub", text: fmtDayTime(it.at) + (it.taken ? " · 📷 taget " + fmtDayTime(it.taken) : "") }),
+          it.hidden ? el("span", { class: "pill plan", text: "🔒 Kun du kan se det endnu" }) : null,
+          it.shared ? el("button", { class: "link dark", text: "Slet", onclick: () => { if (confirm("Slet billedet for alle?")) act("admin_delete_photo", { p_id: it.id }, "Slettet"); } }) : null
+        ])
       ]));
     }
-    main.appendChild(pc);
+    main.appendChild(grid);
   }
 
   // ---------- Opsætning ----------
