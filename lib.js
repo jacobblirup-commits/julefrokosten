@@ -153,7 +153,8 @@
     if (!u) return null;
     if (type === "audio") return el("audio", { controls: true, preload: "none", src: u, class: "media" });
     if (type === "video") return el("video", { controls: true, playsinline: true, preload: "metadata", src: u, class: "media" });
-    return el("img", { src: u, alt: "", class: "media", loading: "lazy" });
+    // Hentes med det samme (ikke "lazy"), så billedet ikke står tomt, når siden tegnes forfra på iPhone
+    return el("img", { src: u, alt: "", class: "media", decoding: "async" });
   }
 
   // Gør links i tekst klikbare (kun http/https), resten forbliver ren tekst
@@ -259,7 +260,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-02n";
+  const APP_VERSION = "2026-12-02o";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;
