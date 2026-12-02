@@ -218,7 +218,7 @@
     try {
       const [st, pl, ms, sp, rd, qs, an, pt, ph, vd] = await Promise.all([
         db.from("settings").select("key,value"),
-        db.from("players").select("id,name,joined_at").order("name"),
+        db.from("players").select("id,name,joined_at,leader_text").order("name"),
         db.from("messages").select("id,body,media_url,media_type,created_at,player_id").order("created_at", { ascending: false }).limit(100),
         db.from("stops").select("id,sort,time_label,title,teaser").order("sort").order("id"),
         db.from("rounds").select("id,sort,title,intro").order("sort").order("id"),
@@ -992,7 +992,7 @@
         el("span", { class: "rank", text: isTop ? "👑" : last ? "💩" : medals[rank] || String(rank + 1) }),
         el("span", { class: "name" }, [
           r.name,
-          isTop ? el("small", { class: "tag-line", text: "🏆 " + (S.settings.leader_title || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
+          isTop ? el("small", { class: "tag-line", text: "🏆 " + (((S.players.find((x) => x.id === r.id) || {}).leader_text) || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
           last ? el("small", { class: "tag-line", text: S.settings.last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
         ]),
         el("span", { class: "score", text: String(r.pts) })

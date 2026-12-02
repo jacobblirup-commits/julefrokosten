@@ -1156,8 +1156,7 @@
       start_at: el("input", { type: "datetime-local", value: toLocalInput(S.start_at) }),
       meet_text: el("input", { type: "text", value: S.meet_text || "" }),
       bring_text: el("textarea", { rows: 2 }),
-      leader_title: el("input", { type: "text", value: S.leader_title || "", placeholder: "Tom = skifter mellem Førerens trone / Ubestridt mester / Kongen af julefrokosten" }),
-      last_title: el("input", { type: "text", value: S.last_title || "", placeholder: "Bundskraber – det er fandme noget lort at ligge her 🪠" })
+      last_title: el("input", { type: "text", value: S.last_title || "" })
     };
     inputs.bring_text.value = S.bring_text || "";
     main.appendChild(el("div", { class: "card form" }, [
@@ -1166,7 +1165,6 @@
       field("Nedtælling til", inputs.start_at),
       field("Mødested-tekst", inputs.meet_text),
       field("Medbring-tekst", inputs.bring_text),
-      field("🏆 Tekst under førstepladsen i stillingen", inputs.leader_title),
       field("💩 Tekst under sidstepladsen i stillingen", inputs.last_title),
       el("button", { class: "btn", text: "Gem", onclick: async () => {
         const start = fromLocalInput(inputs.start_at.value);
@@ -1176,20 +1174,29 @@
           await rpc("admin_set_setting", { p_key: "start_at", p_value: start });
           await rpc("admin_set_setting", { p_key: "meet_text", p_value: inputs.meet_text.value.trim() });
           await rpc("admin_set_setting", { p_key: "bring_text", p_value: inputs.bring_text.value.trim() });
-          await rpc("admin_set_setting", { p_key: "leader_title", p_value: inputs.leader_title.value.trim() });
           await rpc("admin_set_setting", { p_key: "last_title", p_value: inputs.last_title.value.trim() });
           toast("Gemt"); load(true);
         } catch (e) { /* */ }
       } })
     ]));
 
-    const pl = el("div", { class: "card" }, [el("h3", { text: "👥 Spillere" })]);
-    for (const p of D.players) pl.appendChild(el("div", { class: "item" }, [
-      el("div", { class: "grow" }, [el("b", { text: p.name }), el("div", { class: "sub", text: p.joined_at ? "Logget ind " + fmtDayTime(p.joined_at) : "Ikke logget ind endnu" })]),
-      p.joined_at ? el("button", { class: "btn small ghost", text: "Nulstil", onclick: () => {
-        if (confirm("Nulstil " + p.name + "? Telefonen glemmer navnet, og navnet kan vælges igen. Point bevares.")) act("admin_reset_player", { p_id: p.id }, "Nulstillet");
-      } }) : null
-    ]));
+    const pl = el("div", { class: "card" }, [el("h3", { text: "👥 Spillere" }),
+      el("p", { class: "sub", text: "👑 Teksten vises under navnet i stillingen, når spilleren ligger nummer 1." })]);
+    for (const p of D.players) {
+      const lt = el("input", { type: "text", maxlength: 120, value: p.leader_text || "", placeholder: "fx Vores allesammens SSP-medarbejder har taget tronen" });
+      pl.appendChild(el("div", { class: "item player-item" }, [
+        el("div", { class: "row" }, [
+          el("div", { class: "grow" }, [el("b", { text: p.name }), el("div", { class: "sub", text: p.joined_at ? "Logget ind " + fmtDayTime(p.joined_at) : "Ikke logget ind endnu" })]),
+          p.joined_at ? el("button", { class: "btn small ghost", text: "Nulstil", onclick: () => {
+            if (confirm("Nulstil " + p.name + "? Telefonen glemmer navnet, og navnet kan vælges igen. Point bevares.")) act("admin_reset_player", { p_id: p.id }, "Nulstillet");
+          } }) : null
+        ]),
+        el("div", { class: "row leader-row" }, [
+          el("span", { text: "👑" }), el("div", { class: "grow" }, [lt]),
+          el("button", { class: "btn small", text: "Gem", onclick: () => act("admin_set_leader_text", { p_id: p.id, p_text: lt.value }, "Gemt for " + p.name.split(" ")[0]) })
+        ])
+      ]));
+    }
     const newName = el("input", { type: "text", placeholder: "Nyt navn" });
     pl.appendChild(el("div", { class: "row" }, [el("div", { class: "grow" }, [newName]),
       el("button", { class: "btn small", text: "Tilføj", onclick: () => { if (newName.value.trim()) act("admin_add_player", { p_name: newName.value.trim() }, "Tilføjet"); } })]));

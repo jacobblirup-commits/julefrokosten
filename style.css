@@ -465,3 +465,6 @@ body.no-scroll { overflow: hidden; }
 }
 .pill.silent { background: #e9e4d8; color: #5b5346; }
 .notif-chk { margin-top: 6px; font-weight: 700; }
+.player-item { flex-direction: column; align-items: stretch; gap: 6px; }
+.leader-row { align-items: center; gap: 8px; }
+.leader-row input { width: 100%; }
