@@ -153,7 +153,7 @@ textarea { resize: vertical; }
 .tabs button span { font-size: 22px; }
 .tabs button.active { color: var(--gold); }
 .tabs b {
-  position: absolute; top: 4px; right: 22%; background: var(--red); color: #fff; font-size: 11px;
+  position: absolute; top: 3px; left: calc(50% + 6px); right: auto; background: var(--red); color: #fff; font-size: 11px;
   border-radius: 999px; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px;
 }
 
@@ -463,3 +463,5 @@ body.no-scroll { overflow: hidden; }
   .pt-row { grid-template-columns: 30px 1fr auto; grid-template-areas: "a n t" ". w w"; }
   .pt-amt { grid-area: a; } .pt-name { grid-area: n; } .pt-time { grid-area: t; } .pt-why { grid-area: w; }
 }
+.pill.silent { background: #e9e4d8; color: #5b5346; }
+.notif-chk { margin-top: 6px; font-weight: 700; }

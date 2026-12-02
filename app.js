@@ -992,8 +992,8 @@
         el("span", { class: "rank", text: isTop ? "👑" : last ? "💩" : medals[rank] || String(rank + 1) }),
         el("span", { class: "name" }, [
           r.name,
-          isTop ? el("small", { class: "tag-line", text: "🏆 " + firstTitles[(r.id || 0) % firstTitles.length] }) : null,
-          last ? el("small", { class: "tag-line", text: "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
+          isTop ? el("small", { class: "tag-line", text: "🏆 " + (S.settings.leader_title || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
+          last ? el("small", { class: "tag-line", text: S.settings.last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
         ]),
         el("span", { class: "score", text: String(r.pts) })
       ]));

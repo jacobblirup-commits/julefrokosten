@@ -1,0 +1,14 @@
+{
+  "name": "Masteren · Julefrokost 2026",
+  "short_name": "Masteren",
+  "start_url": "admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f2a1f",
+  "theme_color": "#0f2a1f",
+  "lang": "da",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

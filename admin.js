@@ -87,7 +87,7 @@
   const composerDirty = () => !!(composer && (composer.ta.value.trim() || composer.when.value || composer.mp.url));
   function saveDraft() {
     if (!composer) return;
-    msgDraft = { text: composer.ta.value, when: composer.when.value, url: composer.mp.url, type: composer.mp.type };
+    msgDraft = { text: composer.ta.value, when: composer.when.value, url: composer.mp.url, type: composer.mp.type, notify: composer.notif.checked };
   }
   function render(force) {
     tabsNav.hidden = false;
@@ -1016,7 +1016,8 @@
     const mp = mediaPicker(msgDraft.url, msgDraft.type);
     const when = dtInput(null);
     when.value = msgDraft.when;
-    composer = { ta, when, mp };
+    const notif = el("input", { type: "checkbox", checked: msgDraft.notify !== false });
+    composer = { ta, when, mp, notif };
     const send = (text) => {
       const t = (text !== undefined ? text : ta.value).trim();
       const withMedia = text === undefined && mp.url;
@@ -1024,10 +1025,11 @@
       const at = text === undefined ? fromLocalInput(when.value) : null;
       if (at && Date.parse(at) <= Date.now()) return toast("Tidspunktet er allerede passeret – ret det, eller ryd feltet for at sende nu. Din tekst er gemt.", "bad");
       const sentText = text === undefined;
-      rpc("admin_message_at", { p_body: t, p_media_url: withMedia ? mp.url : "", p_media_type: withMedia ? mp.type : "", p_release_at: at })
+      const silent = !notif.checked;
+      rpc("admin_message_send", { p_body: t, p_media_url: withMedia ? mp.url : "", p_media_type: withMedia ? mp.type : "", p_release_at: at, p_silent: silent })
         .then(() => {
-          toast(at ? "Planlagt til " + fmtWhen(at) + " ⏰" : "Besked sendt 📣");
-          if (sentText) { msgDraft = { text: "", when: "", url: "", type: "" }; composer = null; }
+          toast((at ? "Planlagt til " + fmtWhen(at) + " ⏰" : "Besked sendt 📣") + (silent ? " · uden notifikation 🔕" : ""));
+          if (sentText) { msgDraft = { text: "", when: "", url: "", type: "", notify: true }; composer = null; }
           return load(true);
         })
         .catch(() => { /* toast vist – teksten bliver stående */ });
@@ -1043,6 +1045,8 @@
       el("h3", { text: "📣 Send besked til alle" }), ta,
       field("Billede eller video (valgfrit)", mp.box),
       el("details", { open: !!msgDraft.when }, [el("summary", { text: "⏰ Send senere (valgfrit)" }), dtField("Sendes automatisk", when, "Tomt = sendes med det samme.")]),
+      el("label", { class: "chk notif-chk" }, [notif, " 🔔 Send notifikation til spillernes telefoner"]),
+      el("p", { class: "sub", text: "Uden flueben lægges beskeden bare i appen under Beskeder – ingen telefoner bipper. Gælder også de hurtige beskeder." }),
       el("button", { class: "btn", text: "Send", onclick: () => send() }),
       el("details", {}, [el("summary", { text: "Hurtige beskeder" }),
         el("div", { class: "form" }, templates.map((t) => el("button", { class: "btn small ghost", text: t, onclick: () => send(t) })))])
@@ -1079,8 +1083,10 @@
           m.body ? richText("msg-body", m.body) : null,
           youtubeEmbed(m.body),
           thumb ? el("div", { class: "msg-thumb" }, [thumb]) : null,
+          !m.player_id && m.silent ? el("span", { class: "pill silent", text: "🔕 Uden notifikation" }) : null,
           !m.pushed && m.release_at
             ? el("div", { class: "row" }, [el("span", { class: "pill plan", text: "⏰ Sendes " + fmtWhen(m.release_at) }),
+                el("button", { class: "link dark", text: m.silent ? "🔔 Med notifikation" : "🔕 Uden notifikation", onclick: () => act("admin_message_silent", { p_id: m.id, p_silent: !m.silent }, m.silent ? "Sendes med notifikation" : "Sendes uden notifikation") }),
                 el("button", { class: "link dark", text: "Send nu", onclick: () => { if (confirm("Send beskeden til alle nu?")) act("admin_message_time", { p_id: m.id, p_release_at: null }, "Besked sendt 📣"); } })])
             : el("div", { class: "sub", text: fmtDayTime(m.created_at) })
         ]),
@@ -1104,13 +1110,54 @@
   }
 
   // ---------- Opsætning ----------
+  // Notifikationer til masterens egne enheder
+  const VAPID_PUBLIC = "BNe2ndrW5MVfI_fyjPj5awXim7kTgF8_567xOamivtQKA8CG4Rnj1TlLtTPVXT1t0Qn8SFWSl7_ftHjsrBXc0zk";
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  const isIOSDev = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  function b64ToBytes(s) {
+    const pad = "=".repeat((4 - (s.length % 4)) % 4);
+    const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  }
+  async function masterSubscribe() {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") return toast("Notifikationer blev ikke tilladt", "bad");
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+      const j = sub.toJSON();
+      await rpc("admin_save_push", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+      localStorage.setItem("hh_master_push", "1");
+      toast("🔔 Du får nu de samme notifikationer som spillerne");
+      render(true);
+    } catch (e) { console.error(e); toast("Kunne ikke slå notifikationer til", "bad"); }
+  }
+  function masterPushCard() {
+    const card = el("div", { class: "card" }, [el("h3", { text: "🔔 Notifikationer til dig" }),
+      el("p", { class: "sub", text: "Få de samme notifikationer som spillerne på denne enhed, så du kan se, at de kommer ud." })]);
+    const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    if (isIOSDev && !standalone()) {
+      card.appendChild(el("p", { text: "På iPhone skal masterdelen først lægges på hjemmeskærmen: tryk Del-knappen ⬆️ i Safari → \"Føj til hjemmeskærm\". Åbn den derfra, log ind og tryk på knappen her." }));
+      return card;
+    }
+    if (!supported) { card.appendChild(el("p", { text: "Denne browser understøtter ikke notifikationer." })); return card; }
+    const on = Notification.permission === "granted" && localStorage.getItem("hh_master_push");
+    card.appendChild(el("button", { class: "btn" + (on ? " ghost" : ""), text: on ? "✅ Slået til – tryk for at forny" : "Slå notifikationer til", onclick: masterSubscribe }));
+    return card;
+  }
+
   function renderSettings() {
+    main.appendChild(masterPushCard());
     const S = D.settingsMap;
     const inputs = {
       title: el("input", { type: "text", value: S.title || "" }),
       start_at: el("input", { type: "datetime-local", value: toLocalInput(S.start_at) }),
       meet_text: el("input", { type: "text", value: S.meet_text || "" }),
-      bring_text: el("textarea", { rows: 2 })
+      bring_text: el("textarea", { rows: 2 }),
+      leader_title: el("input", { type: "text", value: S.leader_title || "", placeholder: "Tom = skifter mellem Førerens trone / Ubestridt mester / Kongen af julefrokosten" }),
+      last_title: el("input", { type: "text", value: S.last_title || "", placeholder: "Bundskraber – det er fandme noget lort at ligge her 🪠" })
     };
     inputs.bring_text.value = S.bring_text || "";
     main.appendChild(el("div", { class: "card form" }, [
@@ -1119,6 +1166,8 @@
       field("Nedtælling til", inputs.start_at),
       field("Mødested-tekst", inputs.meet_text),
       field("Medbring-tekst", inputs.bring_text),
+      field("🏆 Tekst under førstepladsen i stillingen", inputs.leader_title),
+      field("💩 Tekst under sidstepladsen i stillingen", inputs.last_title),
       el("button", { class: "btn", text: "Gem", onclick: async () => {
         const start = fromLocalInput(inputs.start_at.value);
         if (!start) return toast("Vælg dato og tid for nedtællingen", "bad");
@@ -1127,6 +1176,8 @@
           await rpc("admin_set_setting", { p_key: "start_at", p_value: start });
           await rpc("admin_set_setting", { p_key: "meet_text", p_value: inputs.meet_text.value.trim() });
           await rpc("admin_set_setting", { p_key: "bring_text", p_value: inputs.bring_text.value.trim() });
+          await rpc("admin_set_setting", { p_key: "leader_title", p_value: inputs.leader_title.value.trim() });
+          await rpc("admin_set_setting", { p_key: "last_title", p_value: inputs.last_title.value.trim() });
           toast("Gemt"); load(true);
         } catch (e) { /* */ }
       } })
