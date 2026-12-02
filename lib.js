@@ -157,6 +157,28 @@
     return el("img", { src: u, alt: "", class: "media", decoding: "async" });
   }
 
+  // Tryk på et billede for at se det i fuld størrelse (beskeder, opgaver og billedgitter)
+  function openLightbox(src) {
+    const close = () => { box.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    const img = el("img", { alt: "", class: "lb-img" });
+    img.setAttribute("src", src); // kilden kommer fra et billede, der allerede vises
+    const box = el("div", { class: "lightbox", onclick: (e) => { if (e.target !== img) close(); } }, [
+      img,
+      el("button", { class: "lb-close", text: "✕", "aria-label": "Luk", onclick: close })
+    ]);
+    document.body.appendChild(box);
+    document.addEventListener("keydown", onKey);
+  }
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    if (!t || t.tagName !== "IMG" || t.closest(".lightbox")) return;
+    const inGrid = t.closest(".grid a, .ans a");
+    if (!t.classList.contains("media") && !inGrid) return;
+    e.preventDefault();
+    openLightbox(t.currentSrc || t.src);
+  }, true);
+
   // Gør links i tekst klikbare (kun http/https), resten forbliver ren tekst
   const URL_RE = /(https?:\/\/[^\s<>"']+)/gi;
   function linkify(text) {
@@ -260,7 +282,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-02o";
+  const APP_VERSION = "2026-12-02p";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;
