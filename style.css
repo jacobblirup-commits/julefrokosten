@@ -426,3 +426,6 @@ body.no-scroll { overflow: hidden; }
 .done-title { grid-area: t; font-weight: 700; }
 .done-sum { grid-area: s; font-size: 13px; opacity: .75; }
 .done-chev { grid-area: c; align-self: center; opacity: .6; }
+
+/* Testspiller */
+.test-banner { background: #fff3c4; color: #5a4300; border: 2px dashed #d4a300; border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-size: 14px; }

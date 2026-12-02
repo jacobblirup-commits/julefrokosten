@@ -158,6 +158,7 @@
   function renderControl() {
     const pc = publishCard(false);
     if (pc) main.appendChild(pc);
+    main.appendChild(el("a", { class: "btn wide secondary test-link", href: location.origin + "/index.html?test=1", target: "_blank", rel: "noopener", text: "🧪 Åbn spillerappen som testspiller" }));
     main.appendChild(shiftCard());
     // Ny opgave (øverst)
     const lastRound = D.rounds.length ? D.rounds[D.rounds.length - 1].id : null;

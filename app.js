@@ -3,6 +3,9 @@
   "use strict";
   const { db, configured, el, clear, fmtTime, fmtDayTime, toast, uploadFile, readTakenAt, watch, media, KIND_LABEL, youtubeEmbed, richText } = window.HH;
   const PREVIEW_ID = Number(new URLSearchParams(location.search).get("preview")) || null;
+  // Testspiller for masteren: ?test=1 – ser alt som en spiller, men intet gemmes, og spillerne kan ikke se den
+  const TEST = new URLSearchParams(location.search).get("test") === "1" && !PREVIEW_ID;
+  const TEST_ID = -1;
 
   const main = document.getElementById("main");
   const tabsNav = document.getElementById("tabs");
@@ -17,8 +20,9 @@
   const timeUp = (q) => !!(q.time_limit && q.started_at && serverNow() >= endsAt(q));
   // Spilleren gemmes både i telefonen og i adressen (?p=), så en genvej på hjemmeskærmen husker navnet
   const urlPlayer = Number(new URLSearchParams(location.search).get("p")) || null;
-  let me = Number(localStorage.getItem("hh_player")) || urlPlayer || null;
+  let me = TEST ? TEST_ID : (Number(localStorage.getItem("hh_player")) || urlPlayer || null);
   function rememberMe() {
+    if (TEST) return;
     if (me) {
       localStorage.setItem("hh_player", String(me));
       const u = new URL(location.href);
@@ -77,6 +81,7 @@
     render();
   }
   function pushCard() {
+    if (TEST) return null;
     if (!me || !pushPossibleHere()) return null;
     if (Notification.permission === "granted" && localStorage.getItem("hh_push")) return null;
     if (Notification.permission === "denied") {
@@ -141,7 +146,71 @@
     document.body.appendChild(overlay);
   }
 
-  const playerName = (id) => (S.players.find((p) => p.id === id) || {}).name || "?";
+  const playerName = (id) => id === TEST_ID ? "Testspiller (Masteren)" : (S.players.find((p) => p.id === id) || {}).name || "?";
+
+  // ---------- Testspiller: alle skrivninger bliver i browseren ----------
+  const T = { starts: new Map(), answers: new Map(), votes: new Map(), prompts: new Map(), pin: "" };
+  const upload = TEST
+    ? async (bucket, file) => URL.createObjectURL(file)
+    : uploadFile;
+  if (TEST && db) {
+    const realRpc = db.rpc.bind(db);
+    const nowIso = () => new Date(serverNow()).toISOString();
+    const ok = (data) => ({ data: data === undefined ? null : data, error: null });
+    const fail = (m) => ({ data: null, error: { message: m } });
+    db.rpc = async (fn, args) => {
+      args = args || {};
+      if (fn === "public_questions") {
+        const r = await realRpc(fn, { p_player: null });
+        if (r.error) return r;
+        for (const q of r.data) {
+          const st = T.starts.get(q.id);
+          if (!st) continue;
+          q.started_at = st;
+          if (q.prompt === null && q.time_limit) {
+            if (!T.prompts.has(q.id)) {
+              const pr = await realRpc("admin_preview_question", { p_pin: T.pin, p_id: q.id });
+              if (!pr.error && pr.data) T.prompts.set(q.id, pr.data);
+            }
+            const full = T.prompts.get(q.id);
+            if (full) { q.prompt = full.prompt; q.options = full.options; q.media_url = full.media_url; q.media_type = full.media_type; }
+          }
+        }
+        return r;
+      }
+      if (fn === "vote_data") {
+        const r = await realRpc(fn, { p_player: null });
+        if (!r.error) for (const v of r.data) v.my_target = T.votes.has(v.question_id) ? T.votes.get(v.question_id) : null;
+        return r;
+      }
+      if (fn === "my_answers") return ok([...T.answers.values()]);
+      if (fn === "start_question") {
+        const q = S.questions.find((x) => x.id === args.p_question);
+        if (!q || isClosed(q)) return fail("Opgaven er ikke åben");
+        if (!T.starts.has(q.id)) T.starts.set(q.id, nowIso());
+        return ok(T.starts.get(q.id));
+      }
+      if (fn === "submit_answer") {
+        const q = S.questions.find((x) => x.id === args.p_question);
+        if (!q || isClosed(q)) return fail("Opgaven er ikke åben");
+        if (q.kind === "quiz" && T.answers.has(q.id)) return fail("Svaret er låst");
+        if (q.time_limit) {
+          const st = T.starts.get(q.id);
+          if (!st) return fail("Timeren er ikke startet");
+          if (serverNow() > Date.parse(st) + (q.time_limit + 3) * 1000) return fail("Tiden er gået");
+        }
+        const prev = T.answers.get(q.id) || {};
+        T.answers.set(q.id, { question_id: q.id, answer: args.p_answer, photo_url: args.p_photo || prev.photo_url || null, created_at: nowIso() });
+        return ok();
+      }
+      if (fn === "cast_vote") { T.votes.set(args.p_question, args.p_target); return ok(); }
+      if (["join_player", "save_push", "set_photo_taken", "player_message", "player_delete_message", "share_photo", "delete_my_photo"].includes(fn)) {
+        if (fn === "player_message" || fn === "share_photo") toast("🧪 Testspiller: intet blev gemt eller sendt");
+        return ok();
+      }
+      return realRpc(fn, args);
+    };
+  }
 
   // ---------- Hent data ----------
   async function load() {
@@ -176,13 +245,13 @@
 
       // Spillederen kan nulstille en spiller; så glemmer telefonen navnet
       const mePlayer = me && S.players.find((p) => p.id === me);
-      if (me && (!mePlayer || !mePlayer.joined_at)) { me = null; rememberMe(); }
+      if (!TEST && me && (!mePlayer || !mePlayer.joined_at)) { me = null; rememberMe(); }
       if (me) {
         const mine = await db.rpc("my_answers", { p_player: me });
         if (!mine.error) S.mine = new Map(mine.data.map((r) => [r.question_id, r]));
       }
       notify();
-      if (!S.loaded && me && pushPossibleHere() && Notification.permission === "granted") subscribePush(true);
+      if (!TEST && !S.loaded && me && pushPossibleHere() && Notification.permission === "granted") subscribePush(true);
       S.loaded = true;
       render();
     } catch (e) {
@@ -238,6 +307,9 @@
     clear(main);
     if (!me && !isStandalone() && !localStorage.getItem("hh_install_step")) return renderInstallStep();
     if (!me) return renderPick();
+    if (TEST) main.appendChild(el("div", { class: "test-banner" }, [
+      el("b", { text: "🧪 Testspiller" }),
+      el("span", { text: " – du ser appen som en spiller. Intet gemmes, og spillerne kan ikke se dig. Genindlæs siden for at starte forfra." })]));
     if (tab === "now") renderNow();
     else if (tab === "msgs") renderMsgs();
     else if (tab === "program") renderProgram();
@@ -619,7 +691,7 @@
           label.firstChild.textContent = "Uploader…";
           try {
             const takenAt = await readTakenAt(f);
-            const url = await uploadFile("photos", f, "q" + q.id + "-p" + me);
+            const url = await upload("photos", f, "q" + q.id + "-p" + me);
             await submit(q, null, url, true);
             await db.rpc("set_photo_taken", { p_question: q.id, p_player: me, p_taken_at: takenAt });
             toast("Billede sendt! 📸");
@@ -747,7 +819,7 @@
       try {
         let url = "", type = "";
         if (file) {
-          url = await uploadFile("photos", file, "msg-p" + me);
+          url = await upload("photos", file, "msg-p" + me);
           type = file.type && file.type.startsWith("video") ? "video" : "image";
         }
         const { error } = await db.rpc("player_message", { p_player: me, p_body: body, p_media_url: url, p_media_type: type });
@@ -805,7 +877,7 @@
       label.classList.add("loading-btn");
       label.firstChild.textContent = "Uploader…";
       try {
-        const url = await uploadFile("photos", f, "dag-p" + me);
+        const url = await upload("photos", f, "dag-p" + me);
         const { error } = await db.rpc("share_photo", { p_player: me, p_url: url, p_caption: caption.value.trim() });
         if (error) throw error;
         toast("Billedet er delt 📸");
@@ -973,6 +1045,15 @@
     showError("Appen er ikke sat op endnu: indsæt Supabase-nøglerne i config.js.");
   } else if (!db) {
     showError("Kunne ikke indlæse Supabase. Tjek din forbindelse og genindlæs siden.");
+  } else if (TEST) {
+    // Kun masteren: kræver at man er logget ind i masterdelen i samme browser
+    T.pin = localStorage.getItem("hh_pin") || "";
+    db.rpc("admin_login", { p_pin: T.pin }).then((r) => {
+      if (r.error || r.data !== true || !T.pin) return showError("Testspilleren kræver, at du er logget ind i masterdelen i denne browser. Åbn /admin.html, log ind, og prøv igen.");
+      tab = "now";
+      load();
+      watch(load, 20000);
+    });
   } else {
     load();
     watch(load, 20000);
