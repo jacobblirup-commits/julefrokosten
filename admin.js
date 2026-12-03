@@ -670,7 +670,7 @@
     const voteClose = dtInput(q.vote_close_at);
     const votePts = el("input", { type: "number", step: 1, value: q.pts_vote_winner || 0 });
     const votePtsRow = field("🏆 Point til vinderen af afstemningen", votePts, "Gives automatisk, når afstemningen lukker. Ved uafgjort får alle med flest stemmer pointene. 0 = ingen.");
-    const voteCloseRow = dtField("⏹️ Slut – afstemningen lukker", voteClose, "Udfyldt = afstemningen åbner og lukker helt af sig selv. Tomt = du åbner og lukker den med knapperne.");
+    const voteCloseRow = dtField("⏹️ Hvornår lukker afstemningen?", voteClose, "Afstemningen åbner af sig selv, når opgaven lukker. Tomt = du åbner og lukker den selv med knapperne.");
     const points = el("input", { type: "number", value: q.points != null ? q.points : (kindVal === "photo" ? 3 : 1), step: 1 });
     const rel = dtInput(q.release_at);
     const clo = dtInput(q.close_at);
@@ -678,7 +678,7 @@
     const intro = el("textarea", { rows: 3, maxlength: 1000, placeholder: "Fx regler og point: Rigtigt svar giver 1 point – hurtigste rigtige svar (målt fra du trykker Start) giver 2 point." });
     intro.value = q.intro_text || "";
     const introRow = field("📝 Tekst før Start (valgfrit)", intro, "Vises over Start-knappen, før tiden går i gang. Brug den til regler og point, så overskriften kan være kort.");
-    const syncIntro = () => { introRow.hidden = !(Number(limit.value) > 0); };
+    const syncIntro = () => { introRow.style.display = Number(limit.value) > 0 ? "" : "none"; };
     limit.addEventListener("input", syncIntro); syncIntro();
     const mp = mediaPicker(q.media_url, q.media_type);
     const hasTimes = !!(q.release_at || q.close_at || q.time_limit || q.vote_close_at);
@@ -710,10 +710,13 @@
     parts.push(section("🕵️ Hvem får opgaven?", [target, secretInfo, revealRow]));
 
     // 2. Opgavens start og slut
-    const timeFields = [dtField("▶️ Start – frigiv automatisk", rel, "Tomt = du frigiver selv med knappen.")];
-    if (kindVal !== "info") timeFields.push(dtField("⏹️ Slut – luk automatisk", clo, "Tomt = du lukker selv."));
-    if (kindVal === "quiz" || kindVal === "text" || kindVal === "poll") { timeFields.push(field("⏱️ Svartid pr. spiller (sekunder)", limit, "Spørgsmålet vises først, når spilleren trykker Start. Tomt = ingen svartid.")); timeFields.push(introRow); }
-    parts.push(section("⏰ Opgavens tidspunkter", timeFields));
+    // Overblik i almindeligt sprog over, hvad der sker hvornår
+    const flow = el("ol", { class: "flow" });
+    const timeFields = [el("div", { class: "flow-box" }, [el("b", { text: "📅 Sådan forløber opgaven" }), flow]),
+      dtField("▶️ Hvornår vises opgaven for spillerne?", rel, "Tomt = først når du selv trykker Frigiv. Spillerne får en notifikation, når den vises.")];
+    if (kindVal !== "info") timeFields.push(dtField("⏹️ Hvornår lukker opgaven?", clo, "Tomt = når du selv trykker Luk. Den lukker altid tidligere, hvis alle har svaret."));
+    if (kindVal === "quiz" || kindVal === "text" || kindVal === "poll") { timeFields.push(field("⏱️ Svartid pr. spiller (sekunder)", limit, "Tomt = ingen tidsbegrænsning. Udfyldt = spørgsmålet skjules, til spilleren trykker Start, og så tæller tiden ned.")); timeFields.push(introRow); }
+    parts.push(section("⏰ Hvornår sker hvad?", timeFields));
 
     // 3-4. Afstemning: valg, start og slut
     if (kindVal === "photo" || kindVal === "text") {
@@ -759,6 +762,29 @@
         el("p", { class: "sub", text: "Brug minus for straf, fx −1. 0 = ingenting. Ekstra-point lægges oven i: den hurtigste med rigtigt svar får begge dele." })
       ]));
     }
+    const updFlow = () => {
+      const r = fromLocalInput(rel.value), c = kindVal === "info" ? null : fromLocalInput(clo.value);
+      const lim = Number(limit.value) >= 3 ? Math.round(Number(limit.value)) : 0;
+      const vote = (kindVal === "photo" || kindVal === "text") && voteOn.checked && !target.value;
+      const vc = vote ? fromLocalInput(voteClose.value) : null;
+      const anyPts = kindVal !== "info" && [points, pWrong, pFast, pSlow, pMiss].some((i) => Number(i.value));
+      const steps = [];
+      steps.push((r ? "<b>" + fmtWhen(r) + "</b>" : "<b>Når du trykker Frigiv</b>") + " – opgaven vises" + (target.value ? " for modtageren (push kun til ham)" : ", og spillerne får en notifikation"));
+      if (lim) steps.push("Hver spiller har <b>" + lim + " sek.</b> fra det øjeblik, de trykker Start");
+      if (kindVal !== "info") steps.push((c ? "<b>" + fmtWhen(c) + "</b>" : "<b>Når du trykker Luk</b>") + " – opgaven lukker (eller før, hvis alle har svaret)" + (anyPts ? ", og pointene gives automatisk" : ""));
+      if (vote) {
+        steps.push("Lige efter – afstemningen åbner" + (vc ? " af sig selv" : " (når du trykker Åbn)"));
+        steps.push((vc ? "<b>" + fmtWhen(vc) + "</b>" : "<b>Når du trykker Luk afstemning</b>") + " – afstemningen lukker" + (Number(votePts.value) ? ", og vinderen får " + Number(votePts.value) + " point" : ""));
+      }
+      if (kindVal !== "info" && autoPub.checked) steps.push("Til sidst – stillingen opdateres for spillerne af sig selv");
+      else if (anyPts || (vote && Number(votePts.value))) steps.push("Pointene vises først for spillerne, når du opdaterer stillingen");
+      flow.innerHTML = "";
+      for (const t of steps) { const li = document.createElement("li"); li.innerHTML = t; flow.appendChild(li); }
+    };
+    for (const i of [rel, clo, limit, voteOn, voteClose, votePts, target, autoPub, points, pWrong, pFast, pSlow, pMiss]) {
+      i.addEventListener("input", updFlow); i.addEventListener("change", updFlow);
+    }
+    updFlow();
     const showRules = el("input", { type: "checkbox", checked: q.show_rules !== false });
     if (kindVal !== "info") parts.push(el("label", { class: "chk" }, [showRules,
       " Vis pointreglerne automatisk for spillerne (under opgaveteksten – og før Start ved opgaver på tid). Point på 0 vises ikke."]));

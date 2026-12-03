@@ -496,3 +496,8 @@ img.media, .grid img { cursor: zoom-in; }
 .lightbox { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); touch-action: pinch-zoom; }
 .lightbox .lb-img { width: 100%; height: 100%; object-fit: contain; cursor: default; }
 .lightbox .lb-close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.2); color: #fff; font-size: 22px; cursor: pointer; }
+
+/* Opgaveform: overblik over tidspunkter */
+.flow-box { background: #fff8e1; border: 1px solid #f0d98a; border-radius: 12px; padding: 10px 12px; }
+.flow { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.35; }
+.flow b { color: #0f2a1f; }
