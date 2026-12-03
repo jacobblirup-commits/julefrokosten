@@ -528,7 +528,8 @@
     const ms = Date.parse(q.close_at) - Date.now();
     const d = new Date(q.close_at);
     const at = d.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "short" }) + " kl. " + d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
-    const orAll = q.target_player_id ? " – eller når du har " + (q.kind === "photo" ? "afleveret" : "svaret") : " – eller når alle har " + (q.kind === "photo" ? "afleveret" : q.kind === "poll" ? "stemt" : "svaret");
+    const oneShot = q.kind === "quiz" || q.lock_answer;
+    const orAll = !oneShot ? "" : q.target_player_id ? " – eller når du har " + (q.kind === "photo" ? "afleveret" : "svaret") : " – eller når alle har " + (q.kind === "photo" ? "afleveret" : q.kind === "poll" ? "stemt" : "svaret");
     if (ms < 3600000) return "⏰ Lukker om " + Math.max(1, Math.round(ms / 60000)) + " min" + orAll;
     if (ms < 86400000) return "⏰ Lukker kl. " + d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }).replace(".", ":") + orAll;
     return "⏰ Deadline " + at + orAll;
@@ -605,6 +606,11 @@
     if (yt) card.appendChild(yt);
     const dl = deadlineText(q);
     if (dl) card.appendChild(el("p", { class: "deadline", text: dl }));
+    const oneShot = q.kind === "quiz" || q.lock_answer;
+    const shotDone = oneShot && !!mine && !q.closed;
+    if (q.kind !== "info" && q.kind !== "quiz" && !q.closed && !up) card.appendChild(el("p", { class: "answer-rule", text: oneShot
+      ? (shotDone ? "🔒 Dit svar er afgivet og låst." : "🔒 Ét forsøg – dit svar låses, når du sender det.")
+      : "✏️ Du kan rette dit svar, indtil opgaven lukker." }));
     const m = media(q.media_url, q.media_type);
     if (m) card.appendChild(m);
 
@@ -636,12 +642,12 @@
           const self = !q.allow_self_vote && String(o) === myName;
           box.appendChild(el("button", {
             class: "opt" + (mine && mine.answer === String(i) ? " chosen" : "") + (self ? " self" : ""),
-            disabled: locked || self,
+            disabled: locked || self || shotDone,
             onclick: () => submit(q, String(i), null)
           }, String(o) + (self ? " (dig)" : "")));
         });
         card.appendChild(box);
-        card.appendChild(el("p", { class: "small muted", text: (mine ? "Du har stemt – du kan skifte, indtil afstemningen lukker. " : "") + "Stemmerne er hemmelige. Resultatet vises, når masteren lukker." }));
+        card.appendChild(el("p", { class: "small muted", text: (mine && !oneShot ? "Du har stemt – du kan skifte, indtil afstemningen lukker. " : "") + "Stemmerne er hemmelige. Resultatet vises, når masteren lukker." }));
       } else {
         const tally = q.tally || {};
         const rows = opts.map((o, i) => ({ o, n: Number(tally[String(i)] || 0), i })).sort((x, y) => y.n - x.n);
@@ -657,7 +663,7 @@
         }
       }
     } else if (q.kind === "text") {
-      if (!q.closed && up) {
+      if (!q.closed && (up || shotDone)) {
         if (mine) card.appendChild(el("p", { class: "mine", text: "Dit svar: " + (mine.answer || "") }));
       } else if (q.closed) {
         if (mine) card.appendChild(el("p", { class: "mine", text: "Dit svar: " + (mine.answer || "") }));
@@ -680,7 +686,7 @@
       }
     } else if (q.kind === "photo") {
       if (mine && mine.photo_url) card.appendChild(el("img", { class: "media mine-photo", src: mine.photo_url, alt: "Dit billede" }));
-      if (!locked) {
+      if (!locked && !shotDone) {
         const input = el("input", { type: "file", accept: "image/*", class: "file" });
         const label = el("label", { class: "btn" }, [mine ? "📸 Tag et nyt billede" : "📸 Tag eller vælg billede", input]);
         input.addEventListener("change", async () => {
@@ -694,7 +700,7 @@
             const url = await upload("photos", f, "q" + q.id + "-p" + me);
             await submit(q, null, url, true);
             await db.rpc("set_photo_taken", { p_question: q.id, p_player: me, p_taken_at: takenAt });
-            toast("Billede sendt! 📸");
+            toast(q.lock_answer ? "Billede sendt og låst 🔒" : "Billede sendt! 📸");
           } catch (e) {
             console.error(e);
             toast("Upload fejlede. Prøv igen.", "bad");
@@ -805,7 +811,7 @@
     }
     const prev = S.mine.get(q.id) || {};
     S.mine.set(q.id, { question_id: q.id, answer: answer !== null ? answer : prev.answer, photo_url: photo || prev.photo_url, created_at: prev.created_at && q.kind !== "quiz" ? prev.created_at : new Date(serverNow()).toISOString() });
-    if (!quiet && q.kind !== "photo") toast(q.kind === "poll" ? "Stemme afgivet 🗳️" : q.kind === "quiz" ? "Svar afgivet og låst 🔒" : "Svar sendt ✅");
+    if (!quiet && q.kind !== "photo") toast(q.kind === "quiz" || q.lock_answer ? "Svar afgivet og låst 🔒" : q.kind === "poll" ? "Stemme afgivet 🗳️" : "Svar sendt ✅");
     render();
     load();
   }

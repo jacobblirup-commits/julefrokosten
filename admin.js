@@ -762,6 +762,7 @@
         el("p", { class: "sub", text: "Brug minus for straf, fx −1. 0 = ingenting. Ekstra-point lægges oven i: den hurtigste med rigtigt svar får begge dele." })
       ]));
     }
+    let lockAnsRef = null;
     const updFlow = () => {
       const r = fromLocalInput(rel.value), c = kindVal === "info" ? null : fromLocalInput(clo.value);
       const lim = Number(limit.value) >= 3 ? Math.round(Number(limit.value)) : 0;
@@ -771,7 +772,9 @@
       const steps = [];
       steps.push((r ? "<b>" + fmtWhen(r) + "</b>" : "<b>Når du trykker Frigiv</b>") + " – opgaven vises" + (target.value ? " for modtageren (push kun til ham)" : ", og spillerne får en notifikation"));
       if (lim) steps.push("Hver spiller har <b>" + lim + " sek.</b> fra det øjeblik, de trykker Start");
-      if (kindVal !== "info") steps.push((c ? "<b>" + fmtWhen(c) + "</b>" : "<b>Når du trykker Luk</b>") + " – opgaven lukker (eller før, hvis alle har svaret)" + (anyPts ? ", og pointene gives automatisk" : ""));
+      const oneShot = kindVal === "quiz" || (lockAnsRef && lockAnsRef.checked);
+      if (kindVal !== "info") steps.push(oneShot ? "🔒 Ét forsøg – svaret låses, når spilleren sender det" : "✏️ Spillerne kan rette deres svar frem til lukketid");
+      if (kindVal !== "info") steps.push((c ? "<b>" + fmtWhen(c) + "</b>" : "<b>Når du trykker Luk</b>") + " – opgaven lukker" + (oneShot ? " (eller før, hvis alle har svaret)" : "") + (anyPts ? ", og pointene gives automatisk" : ""));
       if (vote) {
         steps.push("Lige efter – afstemningen åbner" + (vc ? " af sig selv" : " (når du trykker Åbn)"));
         steps.push((vc ? "<b>" + fmtWhen(vc) + "</b>" : "<b>Når du trykker Luk afstemning</b>") + " – afstemningen lukker" + (Number(votePts.value) ? ", og vinderen får " + Number(votePts.value) + " point" : ""));
@@ -784,6 +787,15 @@
     for (const i of [rel, clo, limit, voteOn, voteClose, votePts, target, autoPub, points, pWrong, pFast, pSlow, pMiss]) {
       i.addEventListener("input", updFlow); i.addEventListener("change", updFlow);
     }
+    updFlow();
+    const lockAns = el("input", { type: "checkbox", checked: kindVal === "quiz" || !!q.lock_answer, disabled: kindVal === "quiz" });
+    if (kindVal !== "info") parts.push(el("div", { class: "rules" }, [
+      el("b", { text: "✏️ Må spillerne rette deres svar?" }),
+      el("label", { class: "chk" }, [lockAns, kindVal === "quiz" ? " Quiz: svaret låses altid, når man trykker (ét forsøg)" : " Svaret låses, når spilleren sender det (ét forsøg)"]),
+      el("p", { class: "sub", text: "Låst: opgaven lukker også, så snart alle har svaret. Ikke låst: spillerne kan rette frem til lukketid, og opgaven lukker først på tidspunktet. Spillerne får reglen at vide i opgaven." })
+    ]));
+    lockAnsRef = lockAns;
+    lockAns.addEventListener("change", () => updFlow());
     updFlow();
     const showRules = el("input", { type: "checkbox", checked: q.show_rules !== false });
     if (kindVal !== "info") parts.push(el("label", { class: "chk" }, [showRules,
@@ -827,6 +839,7 @@
           await rpc("admin_set_vote_points", { p_id: savedId || q.id, p_points: voteOn.checked ? (Number(votePts.value) || 0) : 0 });
         }
         await rpc("admin_set_secret", { p_id: savedId || q.id, p_player: target.value ? Number(target.value) : null, p_reveal: !!target.value && reveal.checked });
+        if (kindVal !== "info" && kindVal !== "quiz") await rpc("admin_set_lock", { p_id: savedId || q.id, p_on: lockAns.checked });
         if (kindVal !== "info") await rpc("admin_set_show_rules", { p_id: savedId || q.id, p_on: showRules.checked });
         if (kindVal !== "info") await rpc("admin_set_auto_publish", { p_id: savedId || q.id, p_on: autoPub.checked });
         if (kindVal !== "info") await rpc("admin_set_point_rules", {
