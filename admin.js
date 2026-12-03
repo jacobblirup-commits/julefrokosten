@@ -867,17 +867,19 @@
   function scrollToEdit() { setTimeout(() => { const f = document.querySelector(".editbox"); if (f) f.scrollIntoView({ block: "start", behavior: "smooth" }); }, 60); }
   function timelineEvents() {
     const ev = [];
-    const add = (at, icon, text, open) => { if (at && !isNaN(parseTs(at))) ev.push({ t: parseTs(at), icon, text, open }); };
+    // Hver linje starter med, hvad det er: Besked, Opgave, Programpunkt, Afstemning, Stilling
+    const add = (at, icon, kind, text, open) => { if (at && !isNaN(parseTs(at))) ev.push({ t: parseTs(at), icon, kind, text, open }); };
     const name = (q) => (q.target_player_id ? "🕵️ " + firstName(q.target_player_id) + ": " : "") + (q.title || ((KIND_LABEL[q.kind] || "Opgave") + ": " + (q.prompt || "").slice(0, 40)));
     for (const q of D.questions) {
       const edit = () => { switchTab("control"); startEdit({ type: "question", id: q.id }); scrollToEdit(); };
-      if (!q.released && q.release_at) add(q.release_at, "🎯", name(q) + " bliver frigivet", edit);
-      if (q.kind !== "info" && !q.closed && q.close_at) add(q.close_at, "🔒", name(q) + " lukker" + (q.vote_enabled && q.vote_close_at ? " – afstemningen åbner" : ""), edit);
-      if (q.vote_enabled && q.vote_close_at && q.vote_state !== "closed") add(q.vote_close_at, "🗳️", "Afstemning om " + name(q) + " lukker" + (q.pts_vote_winner ? " – vinderen får " + q.pts_vote_winner + "p" : ""), edit);
+      if (!q.released && q.release_at) add(q.release_at, "🎯", "Opgave frigives", name(q), edit);
+      if (q.kind !== "info" && !q.closed && q.close_at) add(q.close_at, "🔒", "Opgave lukker", name(q), edit);
+      if (q.vote_enabled && q.vote_close_at && !q.vote_state && q.close_at) add(new Date(parseTs(q.close_at) + 1000).toISOString(), "🗳️", "Afstemning åbner", name(q), edit);
+      if (q.vote_enabled && q.vote_close_at && q.vote_state !== "closed") add(q.vote_close_at, "🗳️", "Afstemning lukker", name(q) + (q.pts_vote_winner ? " – vinderen får " + q.pts_vote_winner + "p" : ""), edit);
     }
-    for (const s of D.stops) if (!s.released && s.release_at) add(s.release_at, "🗺️", "Programpunkt vises: " + (s.time_label ? s.time_label + " " : "") + s.title, () => { switchTab("control"); startEdit({ type: "stop", id: s.id }); scrollToEdit(); });
-    for (const m of D.messages) if (!m.pushed && m.release_at) add(m.release_at, "📣", "Besked: " + (m.body || "").slice(0, 60), () => switchTab("msgs"));
-    for (const z of (D.score_schedule || [])) if (!z.done) add(z.at, "🏆", "Stillingen opdateres (hvis der er nye point)", () => switchTab("points"));
+    for (const s of D.stops) if (!s.released && s.release_at) add(s.release_at, "🗺️", "Programpunkt", (s.time_label ? s.time_label + " " : "") + s.title, () => { switchTab("control"); startEdit({ type: "stop", id: s.id }); scrollToEdit(); });
+    for (const m of D.messages) if (!m.pushed && m.release_at) add(m.release_at, "📣", "Besked", (m.body || "").slice(0, 60) + (m.silent ? " 🔕" : ""), () => switchTab("msgs"));
+    for (const z of (D.score_schedule || [])) if (!z.done) add(z.at, "🏆", "Stilling", "opdateres (hvis der er nye point)", () => switchTab("points"));
     const now = Date.now();
     return ev.filter((e) => e.t >= now - 60000).sort((a, b) => a.t - b.t);
   }
@@ -904,7 +906,7 @@
       card.appendChild(el("button", { class: "tl-item" + (soon ? " soon" : ""), onclick: e.open }, [
         el("span", { class: "tl-time", text: d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }).replace(".", ":") }),
         el("span", { class: "tl-icon", text: e.icon }),
-        el("span", { class: "tl-text", text: e.text })
+        el("span", { class: "tl-text" }, [el("b", { class: "tl-kind", text: e.kind + ": " }), e.text])
       ]));
     }
     if (ev.length > shown.length || timelineAll) card.appendChild(el("button", { class: "btn small ghost", text: timelineAll ? "Vis kun de næste 24 timer" : "Vis alt planlagt (" + ev.length + ")", onclick: () => { timelineAll = !timelineAll; render(true); } }));
