@@ -1,7 +1,7 @@
 // Spillersiden
 (function () {
   "use strict";
-  const { db, configured, el, clear, fmtTime, fmtDayTime, toast, uploadFile, readTakenAt, watch, media, KIND_LABEL, youtubeEmbed, richText } = window.HH;
+  const { db, configured, el, clear, fmtTime, fmtDayTime, toast, uploadFile, readTakenAt, watch, media, KIND_LABEL, youtubeEmbed, richText, answerMedia, isVideoUrl } = window.HH;
   const PREVIEW_ID = Number(new URLSearchParams(location.search).get("preview")) || null;
   // Testspiller for masteren: ?test=1 – ser alt som en spiller, men intet gemmes, og spillerne kan ikke se den
   const TEST = new URLSearchParams(location.search).get("test") === "1" && !PREVIEW_ID;
@@ -523,6 +523,15 @@
 
   const isClosed = (q) => q.closed || (q.close_at && Date.parse(q.close_at) <= Date.now());
 
+  // Tydelig kvittering: svaret er modtaget (og om det kan rettes)
+  function receivedLine(q, mine, what) {
+    if (!mine || !mine.created_at) return null;
+    const hm = (iso) => new Date(iso).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }).replace(".", ":");
+    const oneShot = q.kind === "quiz" || q.lock_answer;
+    const tail = oneShot ? " – det er låst 🔒" : q.close_at ? " – du kan rette det indtil kl. " + hm(q.close_at) + "." : " – du kan rette det, indtil opgaven lukker.";
+    return el("p", { class: "received", text: "✅ " + what + " er modtaget kl. " + hm(mine.created_at) + tail });
+  }
+
   function deadlineText(q) {
     if (!q.close_at || isClosed(q) || q.kind === "info") return null;
     const ms = Date.parse(q.close_at) - Date.now();
@@ -608,7 +617,7 @@
     if (dl) card.appendChild(el("p", { class: "deadline", text: dl }));
     const oneShot = q.kind === "quiz" || q.lock_answer;
     const shotDone = oneShot && !!mine && !q.closed;
-    if (q.kind !== "info" && q.kind !== "quiz" && !q.closed && !up) card.appendChild(el("p", { class: "answer-rule", text: oneShot
+    if (q.kind !== "info" && q.kind !== "quiz" && !q.closed && !up && !(mine && (q.kind === "text" || (q.kind === "photo" && mine.photo_url)))) card.appendChild(el("p", { class: "answer-rule", text: oneShot
       ? (shotDone ? "🔒 Dit svar er afgivet og låst." : "🔒 Ét forsøg – dit svar låses, når du sender det.")
       : "✏️ Du kan rette dit svar, indtil opgaven lukker." }));
     const m = media(q.media_url, q.media_type);
@@ -668,11 +677,13 @@
       } else if (q.closed) {
         if (mine) card.appendChild(el("p", { class: "mine", text: "Dit svar: " + (mine.answer || "") }));
         const all = S.answers.filter((a) => a.question_id === q.id);
-        if (all.length) {
+        if (all.length && !(q.vote_enabled && q.vote_state)) {
           card.appendChild(el("ul", { class: "answers" }, all.map((a) =>
             el("li", {}, [el("b", { text: playerName(a.player_id).split(" ")[0] + ": " }), a.answer || ""]))));
         }
       } else {
+        const rl = receivedLine(q, mine, "Dit svar");
+        if (rl) card.appendChild(rl);
         const ta = el("textarea", { rows: 2, maxlength: 1000, placeholder: "Skriv dit svar…" });
         ta.value = mine ? mine.answer || "" : "";
         ta.addEventListener("blur", () => setTimeout(() => { if (deferred) render(); }, 300));
@@ -685,22 +696,38 @@
         } }));
       }
     } else if (q.kind === "photo") {
-      if (mine && mine.photo_url) card.appendChild(el("img", { class: "media mine-photo", src: mine.photo_url, alt: "Dit billede" }));
+      const what = mine && isVideoUrl(mine.photo_url) ? "Din video" : "Dit billede";
+      if (mine && mine.photo_url) card.appendChild(answerMedia(mine.photo_url, "media mine-photo"));
+      if (mine && mine.photo_url && !q.closed) card.appendChild(receivedLine(q, mine, what));
+      if (mine && mine.answer && (q.closed || shotDone)) card.appendChild(el("p", { class: "mine", text: "💬 " + mine.answer }));
       if (!locked && !shotDone) {
-        const input = el("input", { type: "file", accept: "image/*", class: "file" });
-        const label = el("label", { class: "btn" }, [mine ? "📸 Tag et nyt billede" : "📸 Tag eller vælg billede", input]);
+        // Valgfri kommentar til billedet/videoen
+        const cap = el("textarea", { rows: 2, maxlength: 500, placeholder: "Skriv en kommentar til dit billede/video (valgfrit)…" });
+        cap.value = mine ? mine.answer || "" : "";
+        cap.addEventListener("blur", () => setTimeout(() => { if (deferred) render(); }, 300));
+        card.appendChild(cap);
+        if (mine && mine.photo_url) {
+          card.appendChild(el("button", { class: "btn small ghost", text: "💬 Gem kommentar", onclick: () => {
+            cap.blur();
+            submit(q, cap.value.trim(), null, true).then(() => toast("Kommentar gemt 💬"));
+          } }));
+        }
+        const input = el("input", { type: "file", accept: "image/*,video/*", class: "file" });
+        const label = el("label", { class: "btn" }, [mine && mine.photo_url ? "📸 Skift billede/video" : "📸 Tag eller vælg billede/video", input]);
         input.addEventListener("change", async () => {
           const f = input.files && input.files[0];
           if (!f) return;
+          const isVid = (f.type || "").startsWith("video/");
+          if (isVid && f.size > 50 * 1024 * 1024) { input.value = ""; return toast("Videoen er for stor (maks. 50 MB). Optag en kortere video.", "bad"); }
           busy = true;
           label.classList.add("loading-btn");
-          label.firstChild.textContent = "Uploader…";
+          label.firstChild.textContent = isVid ? "Uploader video…" : "Uploader…";
           try {
-            const takenAt = await readTakenAt(f);
+            const takenAt = isVid ? null : await readTakenAt(f);
             const url = await upload("photos", f, "q" + q.id + "-p" + me);
-            await submit(q, null, url, true);
-            await db.rpc("set_photo_taken", { p_question: q.id, p_player: me, p_taken_at: takenAt });
-            toast(q.lock_answer ? "Billede sendt og låst 🔒" : "Billede sendt! 📸");
+            await submit(q, cap.value.trim(), url, true);
+            if (takenAt) await db.rpc("set_photo_taken", { p_question: q.id, p_player: me, p_taken_at: takenAt });
+            toast((isVid ? "Video" : "Billede") + (q.lock_answer ? " sendt og låst 🔒" : " modtaget ✅"));
           } catch (e) {
             console.error(e);
             toast("Upload fejlede. Prøv igen.", "bad");
@@ -766,7 +793,8 @@
         const chosen = v.mine === a.player_id;
         const blocked = own && !q.allow_self_vote;
         grid.appendChild(el("div", { class: "vote-item" + (chosen ? " chosen" : "") }, [
-          a.photo_url ? el("a", { href: a.photo_url, target: "_blank", rel: "noopener" }, [el("img", { src: a.photo_url, alt: "", loading: "lazy" })]) : el("p", { class: "vote-text", text: a.answer }),
+          a.photo_url ? (isVideoUrl(a.photo_url) ? answerMedia(a.photo_url, "vote-media") : el("a", { href: a.photo_url, target: "_blank", rel: "noopener" }, [el("img", { src: a.photo_url, alt: "", loading: "lazy" })])) : el("p", { class: "vote-text", text: a.answer }),
+          a.photo_url && a.answer ? el("p", { class: "vote-caption", text: "💬 " + a.answer }) : null,
           el("div", { class: "vote-name", text: playerName(a.player_id).split(" ")[0] + (own ? " (dig)" : "") }),
           el("button", {
             class: "btn small " + (chosen ? "" : "ghost"), disabled: blocked,
@@ -790,8 +818,11 @@
       for (const r of res) {
         const a = entries.find((x) => x.player_id === r.target);
         box.appendChild(el("div", { class: "vote-res" + (r.votes === top ? " win" : "") }, [
-          a && a.photo_url ? el("img", { src: a.photo_url, alt: "" }) : null,
-          el("b", { class: "grow", text: (r.votes === top ? "🏆 " : "") + playerName(r.target).split(" ")[0] }),
+          a && a.photo_url ? answerMedia(a.photo_url, "") : null,
+          el("div", { class: "grow" }, [
+            el("b", { text: (r.votes === top ? "🏆 " : "") + playerName(r.target).split(" ")[0] }),
+            a && a.answer ? el("div", { class: "vote-res-text", text: a.answer }) : null
+          ]),
           el("span", { text: r.votes + (r.votes === 1 ? " stemme" : " stemmer") })
         ]));
       }
@@ -944,7 +975,7 @@
       ...(S.photos || []).map((p) => ({ url: p.url, player: p.player_id, text: p.caption, at: p.created_at, id: p.id, own: p.player_id === me })),
       ...S.answers.filter((a) => a.photo_url).map((a) => {
         const q = S.questions.find((x) => x.id === a.question_id);
-        return { url: a.photo_url, player: a.player_id, text: q ? (q.title || q.prompt || "") : "", at: a.created_at, task: true };
+        return { url: a.photo_url, player: a.player_id, text: (q ? (q.title || q.prompt || "") : "") + (a.answer ? " · 💬 " + a.answer : ""), at: a.created_at, task: true };
       })
     ].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
 
@@ -955,7 +986,7 @@
     const grid = el("div", { class: "grid" });
     for (const it of items) {
       grid.appendChild(el("figure", {}, [
-        el("a", { href: it.url, target: "_blank", rel: "noopener" }, [el("img", { src: it.url, alt: "", loading: "lazy" })]),
+        isVideoUrl(it.url) ? answerMedia(it.url, "") : el("a", { href: it.url, target: "_blank", rel: "noopener" }, [el("img", { src: it.url, alt: "", loading: "lazy" })]),
         el("figcaption", {}, [
           el("b", { text: playerName(it.player).split(" ")[0] }),
           it.text ? el("span", { text: it.text }) : null,

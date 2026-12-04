@@ -1,7 +1,7 @@
 // Spillederside
 (function () {
   "use strict";
-  const { db, configured, el, clear, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, youtubeEmbed, richText } = window.HH;
+  const { db, configured, el, clear, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, youtubeEmbed, richText, answerMedia, isVideoUrl } = window.HH;
 
   const main = document.getElementById("main");
   const tabsNav = document.getElementById("tabs");
@@ -486,12 +486,12 @@
     }, first(playerId) + ": " + (n > 0 ? "+" : "") + n + " point");
 
     return el("div", { class: "ans" + (a || q.kind === "info" ? "" : " noans") }, [
-      a && a.photo_url ? el("a", { href: a.photo_url, target: "_blank", rel: "noopener" }, [el("img", { src: a.photo_url, alt: "" })]) : null,
+      a && a.photo_url ? (isVideoUrl(a.photo_url) ? answerMedia(a.photo_url, "ans-video") : el("a", { href: a.photo_url, target: "_blank", rel: "noopener" }, [el("img", { src: a.photo_url, alt: "" })])) : null,
       el("div", { class: "grow" }, [
         el("b", { text: (rank ? rank + ". " : "") + first(playerId) }),
         el("div", { class: a ? "" : "sub", text: shown }),
         a && a.created_at ? el("div", { class: "sub", text: "🕒 Afleveret " + clock(a.created_at) }) : null,
-        a && a.photo_url && q.kind === "photo" ? el("div", { class: "sub" + (a.taken_at ? "" : " warn"), text: a.taken_at ? "📷 Taget " + clock(a.taken_at) : "📷 Ingen dato i billedet" }) : null,
+        a && a.photo_url && q.kind === "photo" && !isVideoUrl(a.photo_url) ? el("div", { class: "sub" + (a.taken_at ? "" : " warn"), text: a.taken_at ? "📷 Taget " + clock(a.taken_at) : "📷 Ingen dato i billedet" }) : null,
         a ? usedTime(q, a) : null,
         st && !a && q.time_limit ? el("button", { class: "link dark", text: "Giv ny chance", onclick: () => { if (confirm("Nulstil timeren for " + first(playerId) + "?")) act("admin_reset_start", { p_question: q.id, p_player: playerId }, "Nulstillet"); } }) : null
       ]),
@@ -1171,7 +1171,7 @@
       ...(D.photos || []).map((p) => ({ url: p.url, player: p.player_id, text: p.caption, at: p.created_at, id: p.id, shared: true })),
       ...D.answers.filter((a) => a.photo_url).map((a) => {
         const q = D.questions.find((x) => x.id === a.question_id);
-        return { url: a.photo_url, player: a.player_id, text: qName(q), at: a.created_at, taken: a.taken_at, qid: a.question_id, hidden: q ? !closedEff(q) : false };
+        return { url: a.photo_url, player: a.player_id, text: qName(q) + (a.answer ? " · 💬 " + a.answer : ""), at: a.created_at, taken: a.taken_at, qid: a.question_id, hidden: q ? !closedEff(q) : false };
       })
     ].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
 
@@ -1193,7 +1193,7 @@
     const grid = el("div", { class: "grid" });
     for (const it of shown) {
       grid.appendChild(el("figure", { class: it.hidden ? "hidden-photo" : "" }, [
-        el("a", { href: it.url, target: "_blank", rel: "noopener" }, [el("img", { src: it.url, alt: "", loading: "lazy" })]),
+        isVideoUrl(it.url) ? answerMedia(it.url, "") : el("a", { href: it.url, target: "_blank", rel: "noopener" }, [el("img", { src: it.url, alt: "", loading: "lazy" })]),
         el("figcaption", {}, [
           el("b", { text: first(it.player) }),
           it.text ? el("span", { text: it.text }) : null,

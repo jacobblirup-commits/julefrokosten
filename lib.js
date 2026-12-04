@@ -157,6 +157,15 @@
     return el("img", { src: u, alt: "", class: "media", decoding: "async" });
   }
 
+  // Billede eller video ud fra filnavnet (spillernes bidrag gemmes kun som URL)
+  const isVideoUrl = (u) => /\.(mp4|mov|m4v|webm|3gp|qt)(\?|$)/i.test(u || "");
+  function answerMedia(url, cls) {
+    const u = safeUrl(url);
+    if (!u) return null;
+    if (isVideoUrl(u)) return el("video", { controls: true, playsinline: true, preload: "metadata", src: u, class: cls || "media" });
+    return el("img", { src: u, alt: "", class: cls || "media", decoding: "async" });
+  }
+
   // Tryk på et billede for at se det i fuld størrelse (beskeder, opgaver og billedgitter)
   function openLightbox(src) {
     const close = () => { box.remove(); document.removeEventListener("keydown", onKey); };
@@ -282,7 +291,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-03c";
+  const APP_VERSION = "2026-12-04a";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;
@@ -293,5 +302,5 @@
     location.reload();
   }
 
-  window.HH = { readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
+  window.HH = { isVideoUrl, answerMedia, readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
 })();
