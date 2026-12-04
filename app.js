@@ -598,7 +598,7 @@
     const mine = S.mine.get(q.id);
     const quizDone = q.kind === "quiz" && !!mine;
     const locked = q.closed || up || quizDone;
-    const card = el("article", { class: "card q q-" + q.kind + (q.closed && !q.vote_state && q.kind !== "poll" ? " closed" : "") + (q.vote_state ? " voting" : "") + (q.target_player_id ? " secret" : "") });
+    const card = el("article", { class: "card q q-" + q.kind + (q.closed && !q.vote_state && q.kind !== "poll" ? " closed" : "") + (q.vote_state ? " voting" : "") + (q.target_player_id ? " secret" : ""), "data-qid": String(q.id) });
     if (q.target_player_id) card.appendChild(secretBanner(q));
     card.appendChild(el("div", { class: "q-head" }, [
       el("span", { class: "tag", text: KIND_LABEL[q.kind] || q.kind }),
@@ -853,7 +853,7 @@
     localStorage.setItem("hh_read_msg", String(Math.max(masterRead(), Number(localStorage.getItem("hh_read_msg")) || 0)));
     renderBadge();
     main.appendChild(el("h2", { class: "page-title", text: "Beskeder" }));
-    if (me) main.appendChild(composeCard());
+    if (me) { const th = taskHint(); if (th) main.appendChild(th); main.appendChild(composeCard()); }
     if (!S.messages.length) main.appendChild(el("p", { class: "muted", text: "Ingen beskeder endnu." }));
     for (const m of S.messages) {
       const fromPlayer = !!m.player_id;
@@ -937,8 +937,27 @@
     main.appendChild(list);
   }
 
+  // Henvisning: åben billedopgave skal afleveres under Nu – ikke her
+  function taskHint() {
+    const q = S.questions.find((x) => x.kind === "photo" && !isClosed(x) && (!x.target_player_id || x.target_player_id === me));
+    if (!q) return null;
+    const mine = S.mine.get(q.id);
+    const done = mine && mine.photo_url;
+    return el("div", { class: "task-hint" + (done ? " done" : "") }, [
+      el("div", { text: done
+        ? "✅ Du har afleveret til opgaven \"" + (q.title || "dagens opgave") + "\". Det, du lægger op her, tæller ikke med i opgaven."
+        : "📸 Er det til opgaven \"" + (q.title || "dagens opgave") + "\"? Så skal det afleveres under Nu – det, der lægges op her, tæller ikke." }),
+      done ? null : el("button", { class: "btn small", text: "Gå til opgaven →", onclick: () => {
+        switchTab("now");
+        setTimeout(() => { const c = document.querySelector('[data-qid="' + q.id + '"]'); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
+      } })
+    ]);
+  }
+
   function renderPhotos() {
     main.appendChild(el("h2", { class: "page-title", text: "Billeder" }));
+    const th = taskHint();
+    if (th) main.appendChild(th);
 
     // Del et billede fra dagen
     const caption = el("input", { type: "text", maxlength: 200, placeholder: "Skriv en tekst (valgfrit)" });
