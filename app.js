@@ -939,20 +939,25 @@
 
   // Henvisning: åben billedopgave skal afleveres under Nu – ikke her
   function taskHint() {
-    const q = S.questions.find((x) => x.kind === "photo" && !isClosed(x) && (!x.target_player_id || x.target_player_id === me));
-    if (!q) return null;
-    const mine = S.mine.get(q.id);
-    const done = mine && mine.photo_url;
-    return el("div", { class: "task-hint" + (done ? " done" : "") }, [
-      el("div", { text: done
-        ? "✅ Du har afleveret til opgaven \"" + (q.title || "dagens opgave") + "\". Det, du lægger op her, tæller ikke med i opgaven."
-        : "📸 Er det til opgaven \"" + (q.title || "dagens opgave") + "\"? Så skal det afleveres under Nu – det, der lægges op her, tæller ikke." }),
-      done ? null : el("button", { class: "btn small", text: "Gå til opgaven →", onclick: () => {
-        switchTab("now");
-        setTimeout(() => { const c = document.querySelector('[data-qid="' + q.id + '"]'); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
-      } })
+    const qs = S.questions.filter((x) => x.kind === "photo" && !isClosed(x) && (!x.target_player_id || x.target_player_id === me));
+    if (!qs.length) return null;
+    const nm = (q) => "\"" + (q.title || "opgaven") + "\"";
+    const goto = (q) => () => {
+      switchTab("now");
+      setTimeout(() => { const c = document.querySelector('[data-qid="' + q.id + '"]'); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
+    };
+    const todo = qs.filter((q) => { const m = S.mine.get(q.id); return !(m && m.photo_url); });
+    if (!todo.length) return el("div", { class: "task-hint done" }, [
+      el("div", { text: "✅ Du har afleveret til " + (qs.length > 1 ? "opgaverne " : "opgaven ") + qs.map(nm).join(" og ") + ". Det, du lægger op her, tæller ikke med." })
+    ]);
+    return el("div", { class: "task-hint" }, [
+      el("div", { text: todo.length > 1
+        ? "📸 Er det til en opgave? Så skal det afleveres under Nu – det, der lægges op her, tæller ikke. Åbne opgaver:"
+        : "📸 Er det til opgaven " + nm(todo[0]) + "? Så skal det afleveres under Nu – det, der lægges op her, tæller ikke." }),
+      ...todo.map((q) => el("button", { class: "btn small", text: (todo.length > 1 ? (q.title || "Opgave") + " " : "Gå til opgaven ") + "→", onclick: goto(q) }))
     ]);
   }
+
 
   function renderPhotos() {
     main.appendChild(el("h2", { class: "page-title", text: "Billeder" }));
