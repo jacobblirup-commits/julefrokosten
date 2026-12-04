@@ -148,11 +148,21 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) fire(); });
   }
 
+  // Videoer genbruges mellem omtegninger, så de ikke blinker sort, hver gang siden opdateres
+  const vidCache = new Map();
+  function cachedVideo(key, make) {
+    const c = vidCache.get(key);
+    if (c && !c._hhUsed) { c._hhUsed = true; queueMicrotask(() => { c._hhUsed = false; }); return c; }
+    const n = make();
+    if (!c) { vidCache.set(key, n); n._hhUsed = true; queueMicrotask(() => { n._hhUsed = false; }); }
+    return n;
+  }
+
   function media(url, type) {
     const u = safeUrl(url);
     if (!u) return null;
     if (type === "audio") return el("audio", { controls: true, preload: "none", src: u, class: "media" });
-    if (type === "video") return el("video", { controls: true, playsinline: true, preload: "metadata", src: u, class: "media" });
+    if (type === "video") return cachedVideo("m|" + u, () => el("video", { controls: true, playsinline: true, preload: "metadata", src: u, class: "media" }));
     // Hentes med det samme (ikke "lazy"), så billedet ikke står tomt, når siden tegnes forfra på iPhone
     return el("img", { src: u, alt: "", class: "media", decoding: "async" });
   }
@@ -164,10 +174,10 @@
     if (!u) return null;
     if (isVideoUrl(u) && thumb) {
       // Lille miniature med ▶ – tryk åbner videoen i fuld skærm
-      const v = el("video", { muted: true, playsinline: true, preload: "metadata", src: u + "#t=0.1" });
-      return el("div", { class: "vthumb " + (cls || ""), "data-video": u }, [v, el("span", { class: "vplay", text: "▶" })]);
+      return cachedVideo("t|" + (cls || "") + "|" + u, () => el("div", { class: "vthumb " + (cls || ""), "data-video": u },
+        [el("video", { muted: true, playsinline: true, preload: "metadata", src: u + "#t=0.1" }), el("span", { class: "vplay", text: "▶" })]));
     }
-    if (isVideoUrl(u)) return el("video", { controls: true, playsinline: true, preload: "metadata", src: u, class: cls || "media" });
+    if (isVideoUrl(u)) return cachedVideo("v|" + (cls || "") + "|" + u, () => el("video", { controls: true, playsinline: true, preload: "metadata", src: u, class: cls || "media" }));
     return el("img", { src: u, alt: "", class: cls || "media", decoding: "async" });
   }
 
@@ -311,7 +321,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-04d";
+  const APP_VERSION = "2026-12-04e";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;

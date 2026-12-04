@@ -41,7 +41,14 @@
   rememberMe();
   let tab = "now";
   let busy = false;          // fx mens et billede uploades
-  let deferred = false;      // gem en opdatering til brugeren er færdig med at skrive
+  let deferred = false;
+  // Halvskrevne svar/kommentarer gemmes, så de ikke forsvinder, når siden opdateres
+  const drafts = new Map();
+  const keepDraft = (node, key, fallback) => {
+    node.value = drafts.has(key) ? drafts.get(key) : fallback;
+    node.addEventListener("input", () => drafts.set(key, node.value));
+    return node;
+  };      // gem en opdatering til brugeren er færdig med at skrive
   document.addEventListener("hh-media-idle", () => { if (deferred) render(); });
   let knownQ = null;         // spørgsmål vi allerede har vist
   let lastMsgId = null;
@@ -686,12 +693,13 @@
         const rl = receivedLine(q, mine, "Dit svar");
         if (rl) card.appendChild(rl);
         const ta = el("textarea", { rows: 2, maxlength: 1000, placeholder: "Skriv dit svar…" });
-        ta.value = mine ? mine.answer || "" : "";
+        keepDraft(ta, "a" + q.id, mine ? mine.answer || "" : "");
         ta.addEventListener("blur", () => setTimeout(() => { if (deferred) render(); }, 300));
         card.appendChild(ta);
         card.appendChild(el("button", { class: "btn", text: mine ? "Opdatér svar" : "Send svar", onclick: () => {
           const v = ta.value.trim();
           if (!v) return toast("Skriv noget først 😉");
+          drafts.delete("a" + q.id);
           ta.blur();
           submit(q, v, null);
         } }));
@@ -704,7 +712,7 @@
       if (!locked && !shotDone) {
         // Valgfri kommentar til billedet/videoen
         const cap = el("textarea", { rows: 2, maxlength: 500, placeholder: "Skriv en kommentar til dit billede/video (valgfrit)…" });
-        cap.value = mine ? mine.answer || "" : "";
+        keepDraft(cap, "c" + q.id, mine ? mine.answer || "" : "");
         cap.addEventListener("blur", () => setTimeout(() => { if (deferred) render(); }, 300));
         card.appendChild(cap);
         if (mine && mine.photo_url) {
@@ -965,7 +973,7 @@
     if (th) main.appendChild(th);
 
     // Del et billede fra dagen
-    const caption = el("input", { type: "text", maxlength: 200, placeholder: "Skriv en tekst (valgfrit)" });
+    const caption = keepDraft(el("input", { type: "text", maxlength: 200, placeholder: "Skriv en tekst (valgfrit)" }), "photocap", "");
     const input = el("input", { type: "file", accept: "image/*", class: "file" });
     const label = el("label", { class: "btn" }, ["📸 Tag eller vælg billede", input]);
     input.addEventListener("change", async () => {
@@ -985,7 +993,7 @@
       } finally {
         busy = false;
         if (document.activeElement) document.activeElement.blur();
-        caption.value = "";
+        caption.value = ""; drafts.delete("photocap");
         await load();
         render(true);
       }
