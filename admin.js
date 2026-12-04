@@ -1,7 +1,7 @@
 // Spillederside
 (function () {
   "use strict";
-  const { db, configured, el, clear, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, youtubeEmbed, richText, answerMedia, isVideoUrl } = window.HH;
+  const { db, configured, el, clear, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, youtubeEmbed, richText, answerMedia, isVideoUrl, mediaBusy } = window.HH;
 
   const main = document.getElementById("main");
   const tabsNav = document.getElementById("tabs");
@@ -89,11 +89,15 @@
     if (!composer) return;
     msgDraft = { text: composer.ta.value, when: composer.when.value, url: composer.mp.url, type: composer.mp.type, notify: composer.notif.checked };
   }
+  let mediaDeferred = false;
+  document.addEventListener("hh-media-idle", () => { if (mediaDeferred) render(); });
   function render(force) {
     tabsNav.hidden = false;
     const a = document.activeElement;
     const typing = a && main.contains(a) && ["INPUT", "TEXTAREA", "SELECT"].includes(a.tagName);
     // Lad være med at tegne siden om, mens der skrives eller redigeres
+    if (!force && mediaBusy()) { mediaDeferred = true; return; }
+    mediaDeferred = false;
     if (!force && (typing || editing || editingMsg || tab === "settings" || (tab === "msgs" && composerDirty()))) return;
     saveDraft();
     composer = null;
@@ -474,7 +478,7 @@
         const idx = Number(a.answer);
         shown = (opts[idx] !== undefined ? opts[idx] : a.answer) + (q.correct === null ? "" : q.correct === idx ? " ✅" : " ❌");
       }
-      if (q.kind === "photo" && !shown) shown = "📸 Billede";
+      if (q.kind === "photo") shown = (isVideoUrl(a.photo_url) ? "🎬 Video" : "📸 Billede") + (a.answer ? " · 💬 " + a.answer : "");
     } else if (st) {
       const over = q.time_limit && Date.now() > Date.parse(st.started_at) + q.time_limit * 1000;
       shown = over ? "Startede, men nåede ikke at svare" : "I gang lige nu…";
@@ -486,7 +490,7 @@
     }, first(playerId) + ": " + (n > 0 ? "+" : "") + n + " point");
 
     return el("div", { class: "ans" + (a || q.kind === "info" ? "" : " noans") }, [
-      a && a.photo_url ? (isVideoUrl(a.photo_url) ? answerMedia(a.photo_url, "ans-video") : el("a", { href: a.photo_url, target: "_blank", rel: "noopener" }, [el("img", { src: a.photo_url, alt: "" })])) : null,
+      a && a.photo_url ? (isVideoUrl(a.photo_url) ? answerMedia(a.photo_url, "ans-video", true) : el("a", { href: a.photo_url, target: "_blank", rel: "noopener" }, [el("img", { src: a.photo_url, alt: "" })])) : null,
       el("div", { class: "grow" }, [
         el("b", { text: (rank ? rank + ". " : "") + first(playerId) }),
         el("div", { class: a ? "" : "sub", text: shown }),

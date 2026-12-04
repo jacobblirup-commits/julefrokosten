@@ -1,7 +1,7 @@
 // Spillersiden
 (function () {
   "use strict";
-  const { db, configured, el, clear, fmtTime, fmtDayTime, toast, uploadFile, readTakenAt, watch, media, KIND_LABEL, youtubeEmbed, richText, answerMedia, isVideoUrl } = window.HH;
+  const { db, configured, el, clear, fmtTime, fmtDayTime, toast, uploadFile, readTakenAt, watch, media, KIND_LABEL, youtubeEmbed, richText, answerMedia, isVideoUrl, mediaBusy } = window.HH;
   const PREVIEW_ID = Number(new URLSearchParams(location.search).get("preview")) || null;
   // Testspiller for masteren: ?test=1 – ser alt som en spiller, men intet gemmes, og spillerne kan ikke se den
   const TEST = new URLSearchParams(location.search).get("test") === "1" && !PREVIEW_ID;
@@ -42,6 +42,7 @@
   let tab = "now";
   let busy = false;          // fx mens et billede uploades
   let deferred = false;      // gem en opdatering til brugeren er færdig med at skrive
+  document.addEventListener("hh-media-idle", () => { if (deferred) render(); });
   let knownQ = null;         // spørgsmål vi allerede har vist
   let lastMsgId = null;
 
@@ -298,7 +299,7 @@
     tickClock();
 
     const a = document.activeElement;
-    if (!force && (busy || (a && main.contains(a) && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")))) {
+    if (!force && (busy || mediaBusy() || (a && main.contains(a) && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")))) {
       deferred = true;
       return;
     }

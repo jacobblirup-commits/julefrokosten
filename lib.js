@@ -159,19 +159,37 @@
 
   // Billede eller video ud fra filnavnet (spillernes bidrag gemmes kun som URL)
   const isVideoUrl = (u) => /\.(mp4|mov|m4v|webm|3gp|qt)(\?|$)/i.test(u || "");
-  function answerMedia(url, cls) {
+  function answerMedia(url, cls, thumb) {
     const u = safeUrl(url);
     if (!u) return null;
+    if (isVideoUrl(u) && thumb) {
+      // Lille miniature med ▶ – tryk åbner videoen i fuld skærm
+      const v = el("video", { muted: true, playsinline: true, preload: "metadata", src: u + "#t=0.1" });
+      return el("div", { class: "vthumb " + (cls || ""), "data-video": u }, [v, el("span", { class: "vplay", text: "▶" })]);
+    }
     if (isVideoUrl(u)) return el("video", { controls: true, playsinline: true, preload: "metadata", src: u, class: cls || "media" });
     return el("img", { src: u, alt: "", class: cls || "media", decoding: "async" });
   }
 
+  // Mens en video afspilles eller et billede/video er åbent i fuld skærm, må siden ikke tegnes om
+  function mediaBusy() {
+    if (document.querySelector(".lightbox")) return true;
+    return [...document.querySelectorAll("video")].some((v) => !v.paused && !v.ended);
+  }
+  const mediaIdle = () => document.dispatchEvent(new Event("hh-media-idle"));
+  document.addEventListener("ended", mediaIdle, true);
+  document.addEventListener("pause", (e) => {
+    // Lidt pause før opdatering, så man kan fortsætte, hvor man slap
+    const v = e.target;
+    setTimeout(() => { if (v.paused && !mediaBusy()) mediaIdle(); }, 20000);
+  }, true);
+
   // Tryk på et billede for at se det i fuld størrelse (beskeder, opgaver og billedgitter)
-  function openLightbox(src) {
-    const close = () => { box.remove(); document.removeEventListener("keydown", onKey); };
+  function openLightbox(src, isVideo) {
+    const close = () => { box.remove(); document.removeEventListener("keydown", onKey); mediaIdle(); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
-    const img = el("img", { alt: "", class: "lb-img" });
-    img.setAttribute("src", src); // kilden kommer fra et billede, der allerede vises
+    const img = isVideo ? el("video", { controls: true, autoplay: true, playsinline: true, class: "lb-img" }) : el("img", { alt: "", class: "lb-img" });
+    img.setAttribute("src", src); // kilden kommer fra et billede/video, der allerede vises
     const box = el("div", { class: "lightbox", onclick: (e) => { if (e.target !== img) close(); } }, [
       img,
       el("button", { class: "lb-close", text: "✕", "aria-label": "Luk", onclick: close })
@@ -181,6 +199,8 @@
   }
   document.addEventListener("click", (e) => {
     const t = e.target;
+    const vt = t && t.closest && t.closest(".vthumb");
+    if (vt && !t.closest(".lightbox")) { e.preventDefault(); openLightbox(vt.getAttribute("data-video"), true); return; }
     if (!t || t.tagName !== "IMG" || t.closest(".lightbox")) return;
     const inGrid = t.closest(".grid a, .ans a");
     if (!t.classList.contains("media") && !inGrid) return;
@@ -291,7 +311,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-04a";
+  const APP_VERSION = "2026-12-04b";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;
@@ -302,5 +322,5 @@
     location.reload();
   }
 
-  window.HH = { isVideoUrl, answerMedia, readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
+  window.HH = { mediaBusy, isVideoUrl, answerMedia, readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
 })();
