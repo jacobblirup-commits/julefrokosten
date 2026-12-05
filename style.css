@@ -522,3 +522,4 @@ img.media, .grid img { cursor: zoom-in; }
 .task-hint { background: #fff3c4; color: #4a3a00; border: 2px solid #d4a300; border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-weight: 700; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
 .task-hint .btn { align-self: flex-start; margin: 0; }
 .task-hint.done { background: #e7f5ec; color: #1d5e36; border-color: #2e8b57; }
+.answers .ans-time { opacity: .6; font-size: .85em; white-space: nowrap; }

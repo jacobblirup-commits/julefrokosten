@@ -688,8 +688,10 @@
         if (mine) { const rl = receivedLine(q, mine, "Dit svar"); if (rl) card.appendChild(rl); }
         const all = S.answers.filter((a) => a.question_id === q.id);
         if (all.length && !(q.vote_enabled && q.vote_state)) {
-          card.appendChild(el("ul", { class: "answers" }, all.map((a) =>
-            el("li", {}, [el("b", { text: playerName(a.player_id).split(" ")[0] + ": " }), a.answer || ""]))));
+          const hm = (t) => new Date(t).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }).replace(".", ":");
+          card.appendChild(el("ul", { class: "answers" }, [...all].sort((x, y) => new Date(x.created_at) - new Date(y.created_at)).map((a) =>
+            el("li", {}, [el("b", { text: playerName(a.player_id).split(" ")[0] + ": " }), a.answer || "",
+              a.created_at ? el("span", { class: "ans-time", text: " · kl. " + hm(a.created_at) }) : null]))));
         }
       } else {
         const rl = receivedLine(q, mine, "Dit svar");

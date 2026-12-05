@@ -279,6 +279,23 @@
     const isKeyboardField = (t) => t && t.matches && t.matches("textarea, input[type=text], input[type=number], input[type=password], input[type=search], input[type=email], input[type=tel], input:not([type]), [contenteditable]");
     const vv = window.visualViewport;
     const keyboardOpen = () => !!vv && vv.height < window.innerHeight * 0.8;
+    // Som app på hjemmeskærmen kan iPhone "glemme", at tastaturet er lukket: så tror den, skærmen
+    // er et tastatur kortere, og menuen hænger midt på skærmen. Det måles mod den rigtige skærmhøjde.
+    const standalone = () => window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+    const stuckDelta = () => {
+      if (!standalone() || !window.matchMedia || !matchMedia("(orientation: portrait)").matches) return 0;
+      if (isKeyboardField(document.activeElement)) return 0;
+      const d = screen.height - window.innerHeight;
+      return d > 120 ? d : 0;
+    };
+    const fixStuck = () => {
+      const bar = document.getElementById("tabs");
+      if (!bar) return;
+      if (!stuckDelta()) { bar.style.transform = ""; return; }
+      window.scrollTo(window.scrollX, window.scrollY + 1);
+      window.scrollTo(window.scrollX, window.scrollY - 1);
+      setTimeout(() => { const d = stuckDelta(); bar.style.transform = d ? "translateY(" + d + "px)" : ""; }, 120);
+    };
     const reflow = () => {
       const bar = document.getElementById("tabs");
       if (!bar) return;
@@ -286,6 +303,7 @@
       void bar.offsetHeight;
       bar.style.display = "";
       window.scrollTo(window.scrollX, window.scrollY);
+      fixStuck();
     };
     const showBar = () => { if (document.body.classList.contains("typing")) { document.body.classList.remove("typing"); reflow(); } };
     document.addEventListener("focusin", (e) => { if (isKeyboardField(e.target)) document.body.classList.add("typing"); });
@@ -308,12 +326,15 @@
     }
     // Sikkerhedsnet: menuen må aldrig blive væk, når tastaturet ikke er åbent
     setInterval(() => { if (document.body.classList.contains("typing") && !keyboardOpen() && !isKeyboardField(document.activeElement)) showBar(); }, 2000);
+    setInterval(fixStuck, 1500);
+    window.addEventListener("orientationchange", () => setTimeout(fixStuck, 400));
     let st = null;
     window.addEventListener("scroll", () => {
       clearTimeout(st);
       st = setTimeout(() => {
         const bar = document.getElementById("tabs");
         if (!bar || bar.hidden || isField(document.activeElement)) return;
+        fixStuck();
         const h = vv ? vv.height : window.innerHeight;
         if (Math.abs(bar.getBoundingClientRect().bottom - h) > 4) reflow();
       }, 120);
@@ -321,7 +342,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-05a";
+  const APP_VERSION = "2026-12-05b";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;
