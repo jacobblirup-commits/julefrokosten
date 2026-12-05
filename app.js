@@ -535,7 +535,7 @@
   function receivedLine(q, mine, what) {
     if (!mine || !mine.created_at) return null;
     const hm = (iso) => new Date(iso).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }).replace(".", ":");
-    const oneShot = q.kind === "quiz" || q.lock_answer;
+    const oneShot = q.kind === "quiz" || q.lock_answer || isClosed(q);
     const tail = oneShot ? " – det er låst 🔒" : q.close_at ? " – du kan rette det indtil kl. " + hm(q.close_at) + "." : " – du kan rette det, indtil opgaven lukker.";
     return el("p", { class: "received", text: "✅ " + what + " er modtaget kl. " + hm(mine.created_at) + tail });
   }
@@ -682,8 +682,10 @@
     } else if (q.kind === "text") {
       if (!q.closed && (up || shotDone)) {
         if (mine) card.appendChild(el("p", { class: "mine", text: "Dit svar: " + (mine.answer || "") }));
+        if (mine) { const rl = receivedLine(q, mine, "Dit svar"); if (rl) card.appendChild(rl); }
       } else if (q.closed) {
         if (mine) card.appendChild(el("p", { class: "mine", text: "Dit svar: " + (mine.answer || "") }));
+        if (mine) { const rl = receivedLine(q, mine, "Dit svar"); if (rl) card.appendChild(rl); }
         const all = S.answers.filter((a) => a.question_id === q.id);
         if (all.length && !(q.vote_enabled && q.vote_state)) {
           card.appendChild(el("ul", { class: "answers" }, all.map((a) =>
