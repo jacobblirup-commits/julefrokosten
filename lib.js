@@ -220,6 +220,52 @@
 
   // Gør links i tekst klikbare (kun http/https), resten forbliver ren tekst
   const URL_RE = /(https?:\/\/[^\s<>"']+)/gi;
+  // @tags fremhæves (fx "@Kim", "@Masteren")
+  const TAG_RE = /(^|[^\p{L}\p{N}])(@[\p{L}]{2,20})/gu;
+  function addText(frag, str) {
+    let last = 0, m;
+    TAG_RE.lastIndex = 0;
+    while ((m = TAG_RE.exec(str))) {
+      const start = m.index + m[1].length;
+      if (start > last) frag.appendChild(document.createTextNode(str.slice(last, start)));
+      const span = document.createElement("span");
+      span.className = "mention"; span.textContent = m[2];
+      frag.appendChild(span);
+      last = start + m[2].length;
+    }
+    if (last < str.length) frag.appendChild(document.createTextNode(str.slice(last)));
+  }
+
+  // Når man skriver "@" + bogstaver, vises forslag til navne lige under feltet
+  function mentionSuggest(ta, names, onChange) {
+    const box = el("div", { class: "mention-suggest", style: "display:none" });
+    const update = () => {
+      const pos = ta.selectionStart == null ? ta.value.length : ta.selectionStart;
+      const m = ta.value.slice(0, pos).match(/(^|[^\p{L}\p{N}])@([\p{L}]*)$/u);
+      clear(box);
+      if (!m) { box.style.display = "none"; return; }
+      const q = m[2].toLowerCase();
+      const hits = names.filter((n) => n.toLowerCase().startsWith(q) && n.toLowerCase() !== q);
+      if (!hits.length) { box.style.display = "none"; return; }
+      hits.forEach((n) => box.appendChild(el("button", { type: "button", class: "chip", text: "@" + n,
+        onpointerdown: (e) => e.preventDefault(),
+        onclick: () => {
+          const start = pos - m[2].length;
+          const after = ta.value.slice(pos);
+          ta.value = ta.value.slice(0, start) + n + (after.startsWith(" ") ? "" : " ") + after;
+          const c = start + n.length + 1;
+          ta.focus(); try { ta.setSelectionRange(c, c); } catch (e) {}
+          box.style.display = "none";
+          if (onChange) onChange();
+        } })));
+      box.style.display = "flex";
+    };
+    ta.addEventListener("input", update);
+    ta.addEventListener("click", update);
+    ta.addEventListener("blur", () => setTimeout(() => { box.style.display = "none"; }, 200));
+    return box;
+  }
+
   function linkify(text) {
     const frag = document.createDocumentFragment();
     const s = String(text || "");
@@ -228,7 +274,7 @@
     while ((m = URL_RE.exec(s))) {
       let url = m[1].replace(/[.,!?)\]]+$/, "");
       const end = m.index + url.length;
-      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      if (m.index > last) addText(frag, s.slice(last, m.index));
       const href = url.replace(/^http:\/\//i, "https://");
       const a = document.createElement("a");
       a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = url;
@@ -236,7 +282,7 @@
       last = end;
       URL_RE.lastIndex = end;
     }
-    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    if (last < s.length) addText(frag, s.slice(last));
     return frag;
   }
 
@@ -342,7 +388,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-05b";
+  const APP_VERSION = "2026-12-07a";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;
@@ -353,5 +399,5 @@
     location.reload();
   }
 
-  window.HH = { mediaBusy, isVideoUrl, answerMedia, readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
+  window.HH = { mentionSuggest, mediaBusy, isVideoUrl, answerMedia, readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
 })();

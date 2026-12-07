@@ -1112,6 +1112,8 @@
     ];
     main.appendChild(el("div", { class: "card form" }, [
       el("h3", { text: "📣 Send besked til alle" }), ta,
+      window.HH.mentionSuggest(ta, D.players.map((p) => p.name.split(" ")[0]), () => { msgDraft.text = ta.value; }),
+      el("p", { class: "sub", text: "Skriv @ og et navn (fx @Kim) for at tagge – den, du tagger, får en notifikation, også når beskeden sendes uden." }),
       field("Billede eller video (valgfrit)", mp.box),
       el("details", { open: !!msgDraft.when }, [el("summary", { text: "⏰ Send senere (valgfrit)" }), dtField("Sendes automatisk", when, "Tomt = sendes med det samme.")]),
       el("label", { class: "chk notif-chk" }, [notif, " 🔔 Send notifikation til spillernes telefoner"]),
@@ -1146,9 +1148,16 @@
         continue;
       }
       const thumb = media(m.media_url, m.media_type);
-      list.appendChild(el("div", { class: "item msgbox" + (m.player_id ? " from-player" : ""), style: "align-items:flex-start" }, [
-        el("div", { class: "grow" }, [
-          el("b", { class: m.player_id ? "sub" : "", text: m.player_id ? "💬 " + first(m.player_id) : "📣 Masteren" }),
+      list.appendChild(el("div", { class: "item msgbox" + (m.player_id ? " from-player" : ""), style: "display:block" }, [
+        el("div", {}, [
+          // Navn og knapper på samme linje, så selve teksten får hele bredden
+          el("div", { class: "row", style: "justify-content:space-between;align-items:center;gap:8px;flex-wrap:nowrap" }, [
+            el("b", { class: m.player_id ? "sub" : "", text: m.player_id ? "💬 " + first(m.player_id) : "📣 Masteren" }),
+            el("div", { class: "row", style: "gap:6px;flex-wrap:nowrap" }, [
+              m.player_id ? null : el("button", { class: "btn small ghost", text: "Ret", onclick: () => { editingMsg = m.id; editing = null; render(true); } }),
+              el("button", { class: "btn small ghost", text: "Slet", onclick: () => { if (confirm("Slet beskeden?")) act("admin_delete_message", { p_id: m.id }, "Slettet"); } })
+            ])
+          ]),
           m.body ? richText("msg-body", m.body) : null,
           youtubeEmbed(m.body),
           thumb ? el("div", { class: "msg-thumb" }, [thumb]) : null,
@@ -1158,9 +1167,7 @@
                 el("button", { class: "link dark", text: m.silent ? "🔔 Med notifikation" : "🔕 Uden notifikation", onclick: () => act("admin_message_silent", { p_id: m.id, p_silent: !m.silent }, m.silent ? "Sendes med notifikation" : "Sendes uden notifikation") }),
                 el("button", { class: "link dark", text: "Send nu", onclick: () => { if (confirm("Send beskeden til alle nu?")) act("admin_message_time", { p_id: m.id, p_release_at: null }, "Besked sendt 📣"); } })])
             : el("div", { class: "sub", text: fmtDayTime(m.created_at) })
-        ]),
-        m.player_id ? null : el("button", { class: "btn small ghost", text: "Ret", onclick: () => { editingMsg = m.id; editing = null; render(true); } }),
-        el("button", { class: "btn small ghost", text: "Slet", onclick: () => { if (confirm("Slet beskeden?")) act("admin_delete_message", { p_id: m.id }, "Slettet"); } })
+        ])
       ]));
     }
     main.appendChild(list);

@@ -523,3 +523,6 @@ img.media, .grid img { cursor: zoom-in; }
 .task-hint .btn { align-self: flex-start; margin: 0; }
 .task-hint.done { background: #e7f5ec; color: #1d5e36; border-color: #2e8b57; }
 .answers .ans-time { opacity: .6; font-size: .85em; white-space: nowrap; }
+.mention { font-weight: 700; color: #c8102e; background: rgba(200,16,46,.08); border-radius: 4px; padding: 0 2px; }
+.mention-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.mention-suggest .chip { border: 1px solid rgba(0,0,0,.15); background: #fff; color: #1a1a1a; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .95em; font-weight: 600; }

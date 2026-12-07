@@ -922,8 +922,11 @@
         render(true);
       }
     } });
+    const sugg = window.HH.mentionSuggest(ta, S.players.filter((p) => p.id !== me).map((p) => p.name.split(" ")[0]).concat(["Masteren"]),
+      () => { draftMsg = ta.value; count.textContent = ta.value.length + "/500"; });
     return el("div", { class: "card form compose" }, [
       ta,
+      sugg,
       el("div", { class: "row" }, [fileLabel, fileName, el("span", { class: "grow" }), count, sendBtn])
     ]);
   }
