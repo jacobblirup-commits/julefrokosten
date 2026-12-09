@@ -88,8 +88,26 @@
     }
     render();
   }
+  // Fejlsøgning: gemmer kort, hvordan telefonen står (hjemmeskærm/Safari, tilladelse, tilmelding)
+  async function logDiag() {
+    try {
+      let endpoint = null, hasSub = false;
+      if (pushSupported() && navigator.serviceWorker) {
+        const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 4000))]);
+        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        if (sub) { hasSub = true; endpoint = sub.endpoint; }
+      }
+      await db.rpc("log_diag", { p_player: me, p_standalone: !!isStandalone(), p_permission: "Notification" in window ? Notification.permission : "ingen",
+        p_has_sub: hasSub, p_endpoint: endpoint, p_ua: navigator.userAgent, p_visible: document.visibilityState });
+    } catch (e) { /* ingen fejlbeskeder til spilleren */ }
+  }
   function pushCard() {
-    if (TEST) return null;
+    // Testspilleren ser altid boksen (til skærmbilleder), men knappen gør ingenting
+    if (TEST) return el("div", { class: "card install" }, [
+      el("b", { text: "🔔 Få besked, når der sker noget" }),
+      el("p", { class: "small", text: "Slå notifikationer til, så får du besked om nye opgaver og beskeder fra masteren." }),
+      el("button", { class: "btn", text: "Slå notifikationer til", onclick: () => toast("Testspiller – her sker ingenting") })
+    ]);
     if (!me || !pushPossibleHere()) return null;
     if (Notification.permission === "granted" && localStorage.getItem("hh_push")) return null;
     if (Notification.permission === "denied") {
@@ -260,6 +278,7 @@
       }
       notify();
       if (!TEST && !S.loaded && me && pushPossibleHere() && Notification.permission === "granted") subscribePush(true);
+      if (!TEST && !S.loaded && me) { logDiag(); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && me) logDiag(); }); }
       S.loaded = true;
       render();
     } catch (e) {

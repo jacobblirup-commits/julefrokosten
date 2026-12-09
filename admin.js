@@ -1258,6 +1258,19 @@
 
   function renderSettings() {
     main.appendChild(masterPushCard());
+    // Fejlsøgning af bundmenuen på iPhone: viser skærmens mål live (tag et skærmbillede, når menuen hænger)
+    const dbg = el("div", { class: "sub", style: "font-family:monospace;font-size:12px;margin:6px 0 12px" });
+    const upd = () => {
+      if (!dbg.isConnected) return clearInterval(iv);
+      const vv = window.visualViewport, bar = document.getElementById("tabs");
+      const r = bar ? bar.getBoundingClientRect() : { top: 0, bottom: 0 };
+      dbg.textContent = "📏 skærm " + screen.width + "×" + screen.height + " · vindue " + innerWidth + "×" + innerHeight +
+        " · vv " + (vv ? Math.round(vv.width) + "×" + Math.round(vv.height) + " +" + Math.round(vv.offsetTop) : "-") +
+        " · scroll " + Math.round(scrollY) + " · menu " + Math.round(r.top) + "–" + Math.round(r.bottom) +
+        " · flyt " + (bar ? bar.style.transform || "0" : "-") + " · app " + (navigator.standalone ? "ja" : "nej");
+    };
+    const iv = setInterval(upd, 1000); setTimeout(upd, 50);
+    main.appendChild(dbg);
     const S = D.settingsMap;
     const inputs = {
       title: el("input", { type: "text", value: S.title || "" }),
