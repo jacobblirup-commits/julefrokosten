@@ -268,7 +268,7 @@
 
   // Pointspecifikation for én spiller (bruges under Stilling i både app og master)
   function pointSpec(list, isPending) {
-    const rows = [...list].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    const rows = [...list].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)); // nyeste øverst
     const total = rows.reduce((s, p) => s + p.amount, 0);
     const day = (iso) => { const d = new Date(iso); return d.getDate() + "/" + (d.getMonth() + 1); };
     return el("div", { class: "spec" }, [
@@ -413,7 +413,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-11a";
+  const APP_VERSION = "2026-12-11b";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;
