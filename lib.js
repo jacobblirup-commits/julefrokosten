@@ -267,6 +267,11 @@
   }
 
   // Pointspecifikation for én spiller (bruges under Stilling i både app og master)
+  // Google Maps-link til en adresse (åbner appen på telefonen, ellers i browseren)
+  function mapsUrl(addr) {
+    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addr);
+  }
+
   function pointSpec(list, isPending) {
     const rows = [...list].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)); // nyeste øverst
     const total = rows.reduce((s, p) => s + p.amount, 0);
@@ -413,7 +418,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-11b";
+  const APP_VERSION = "2026-12-11c";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;
@@ -424,5 +429,5 @@
     location.reload();
   }
 
-  window.HH = { pointSpec, mentionSuggest, mediaBusy, isVideoUrl, answerMedia, readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
+  window.HH = { mapsUrl, pointSpec, mentionSuggest, mediaBusy, isVideoUrl, answerMedia, readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
 })();

@@ -540,3 +540,5 @@ img.media, .grid img { cursor: zoom-in; }
 .spec-amt.pos { color: #2e8b57; } .spec-amt.neg { color: #c8102e; }
 .spec-total { display: flex; justify-content: space-between; padding-top: 8px; margin-top: 4px; border-top: 2px solid rgba(0,0,0,.12); }
 .spec-empty { opacity: .6; }
+.map-btn { display: inline-block; margin-top: 8px; text-decoration: none; }
+.map-link { display: block; font-size: 13px; margin: 4px 0; color: var(--red); text-decoration: none; }

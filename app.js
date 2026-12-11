@@ -246,7 +246,7 @@
         db.from("settings").select("key,value"),
         db.from("players").select("id,name,joined_at,leader_text").order("name"),
         db.from("messages").select("id,body,media_url,media_type,created_at,player_id").order("created_at", { ascending: false }).limit(100),
-        db.from("stops").select("id,sort,time_label,title,teaser").order("sort").order("id"),
+        db.from("stops").select("id,sort,time_label,title,teaser,address").order("sort").order("id"),
         db.from("rounds").select("id,sort,title,intro").order("sort").order("id"),
         db.rpc("public_questions", { p_player: me || null }),
         db.from("answers").select("id,question_id,player_id,answer,photo_url,created_at").order("created_at", { ascending: false }),
@@ -964,7 +964,8 @@
     for (const s of S.stops) {
       list.appendChild(el("li", {}, [
         el("time", { text: s.time_label }),
-        el("div", {}, [el("b", { text: s.title }), s.teaser ? el("p", { class: "muted", text: s.teaser }) : null])
+        el("div", {}, [el("b", { text: s.title }), s.teaser ? el("p", { class: "muted", text: s.teaser }) : null,
+          s.address ? el("a", { class: "btn small ghost map-btn", href: HH.mapsUrl(s.address), target: "_blank", rel: "noopener", text: "📍 Åbn i kort" }) : null])
       ]));
     }
     list.appendChild(el("li", { class: "locked", text: "🔒 Mere afsløres undervejs…" }));

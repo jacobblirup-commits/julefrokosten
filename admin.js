@@ -243,6 +243,7 @@
       prog.appendChild(el("div", { class: "item stop-item" }, [
         el("div", { class: "stop-head" }, [el("span", { class: "stop-time", text: s.time_label }), el("b", { class: "stop-title", text: s.title })]),
         s.teaser ? el("div", { class: "sub stop-teaser", text: s.teaser }) : null,
+        s.address ? el("a", { class: "map-link", href: HH.mapsUrl(s.address), target: "_blank", rel: "noopener", text: "📍 " + s.address }) : null,
         el("div", { class: "stop-actions" }, [
           statusPill(s, false),
           el("span", { class: "grow" }),
@@ -533,18 +534,20 @@
     const title = el("input", { type: "text", value: s.title || "", placeholder: "Det, der afsløres" });
     const teaser = el("textarea", { rows: 2, placeholder: "Kort tekst under titlen" });
     teaser.value = s.teaser || "";
+    const addr = el("input", { type: "text", value: s.address || "", placeholder: "fx Slotskroen, Odense" });
     const sort = el("input", { type: "number", value: s.sort != null ? s.sort : nextSort(D.stops) });
     const rel = dtInput(s.release_at);
     return el("div", { class: "card form editbox" }, [
       el("h3", { text: s.id ? "Ret programpunkt" : "Nyt programpunkt" }),
       field("Tidspunkt (tekst)", time), field("Titel", title), field("Tekst", teaser),
+      field("📍 Adresse (valgfrit)", addr, "Spillerne får en knap, der åbner stedet i Google Maps, når punktet er vist."),
       dtField("Vis automatisk", rel, "Tomt = du viser det selv med knappen."),
       field("Rækkefølge", sort),
       formButtons(async () => {
         if (!title.value.trim()) return toast("Skriv en titel");
         try {
           await rpc("admin_save_stop", { p_id: s.id || null, p_sort: Number(sort.value) || 0, p_time: time.value.trim(),
-            p_title: title.value.trim(), p_teaser: teaser.value.trim(), p_release_at: fromLocalInput(rel.value) });
+            p_title: title.value.trim(), p_teaser: teaser.value.trim(), p_release_at: fromLocalInput(rel.value), p_address: addr.value.trim() });
           toast("Gemt"); editing = null; load(true);
         } catch (e) { /* */ }
       }, s.id ? async () => {
