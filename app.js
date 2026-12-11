@@ -1066,6 +1066,7 @@
     return [...t.entries()].map(([id, pts]) => ({ id, pts, name: playerName(id) })).sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
   }
 
+  const openSpec = new Set();
   function renderScore() {
     main.appendChild(el("h2", { class: "page-title", text: "Stilling" }));
     const at = S.settings.score_published_at;
@@ -1084,17 +1085,21 @@
       const isTop = anyPoints && r.pts === maxPts;
       const last = anyPoints && r.pts === minPts;
       const cls = (r.id === me ? "me " : "") + (isTop ? "top " : "") + (last ? "last" : "");
-      board.appendChild(el("li", { class: cls }, [
+      const isOpen = openSpec.has(r.id);
+      board.appendChild(el("li", { class: cls + " clickable" + (isOpen ? " open" : ""), onclick: () => { isOpen ? openSpec.delete(r.id) : openSpec.add(r.id); render(); } }, [
         el("span", { class: "rank", text: isTop ? "👑" : last ? "💩" : medals[rank] || String(rank + 1) }),
         el("span", { class: "name" }, [
           r.name,
           isTop ? el("small", { class: "tag-line", text: "🏆 " + (((S.players.find((x) => x.id === r.id) || {}).leader_text) || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
           last ? el("small", { class: "tag-line", text: S.settings.last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
         ]),
-        el("span", { class: "score", text: String(r.pts) })
+        el("span", { class: "score", text: String(r.pts) }),
+        el("span", { class: "chev", text: isOpen ? "▴" : "▾" })
       ]));
+      if (isOpen) board.appendChild(el("li", { class: "spec-li" }, [window.HH.pointSpec(S.points.filter((p) => p.player_id === r.id))]));
     });
     main.appendChild(board);
+    main.appendChild(el("p", { class: "small muted center", text: "Tryk på et navn for at se, hvordan pointene er fordelt." }));
     if (S.points.length) {
       main.appendChild(el("h3", { text: "Seneste point" }));
       const when = (iso) => { const d = new Date(iso); return d.getDate() + "/" + (d.getMonth() + 1) + " " + fmtTime(iso); };

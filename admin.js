@@ -981,6 +981,7 @@
     return [...t.entries()].map(([id, pts]) => ({ id, pts })).sort((a, b) => b.pts - a.pts);
   }
 
+  const openSpec = new Set();
   function renderPoints() {
     // 1. Stillingen øverst med status for offentliggørelse
     const pendList = unpublished();
@@ -1014,7 +1015,8 @@
       if (r.pts !== prev) { rank = i; prev = r.pts; }
       const isTop = anyPts && r.pts === mx, last = anyPts && r.pts === mn;
       const pd = pendBy.get(r.id) || 0;
-      board.appendChild(el("li", { class: (isTop ? "top " : "") + (last ? "last" : "") }, [
+      const isOpen = openSpec.has(r.id);
+      board.appendChild(el("li", { class: (isTop ? "top " : "") + (last ? "last" : "") + " clickable" + (isOpen ? " open" : ""), onclick: () => { isOpen ? openSpec.delete(r.id) : openSpec.add(r.id); render(true); } }, [
         el("span", { class: "rank", text: isTop ? "👑" : last ? "💩" : medals[rank] || String(rank + 1) }),
         el("span", { class: "name" }, [
           r.name,
@@ -1022,10 +1024,16 @@
           last ? el("small", { class: "tag-line", text: (D.settingsMap || {}).last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
         ]),
         pd ? el("span", { class: "pend-delta", text: (pd > 0 ? "+" : "") + pd + " ikke vist" }) : null,
-        el("span", { class: "score", text: String(r.pts) })
+        el("span", { class: "score", text: String(r.pts) }),
+        el("span", { class: "chev", text: isOpen ? "▴" : "▾" })
       ]));
+      if (isOpen) {
+        const at = parseTs(D.settingsMap.score_published_at) || 0;
+        board.appendChild(el("li", { class: "spec-li" }, [window.HH.pointSpec(D.points.filter((p) => p.player_id === r.id), (p) => Date.parse(p.created_at) > at)]));
+      }
     });
     main.appendChild(board);
+    main.appendChild(el("p", { class: "sub", style: "text-align:center", text: "Tryk på et navn for at se specifikationen." }));
 
     // 2. Giv eller tag point (kompakt)
     const boxes = D.players.map((p) => ({ p, cb: el("input", { type: "checkbox" }) }));

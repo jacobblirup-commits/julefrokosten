@@ -266,6 +266,31 @@
     return box;
   }
 
+  // Pointspecifikation for én spiller (bruges under Stilling i både app og master)
+  function pointSpec(list, isPending) {
+    const rows = [...list].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    const total = rows.reduce((s, p) => s + p.amount, 0);
+    const day = (iso) => { const d = new Date(iso); return d.getDate() + "/" + (d.getMonth() + 1); };
+    return el("div", { class: "spec" }, [
+      rows.length ? null : el("div", { class: "spec-empty", text: "Ingen point endnu." }),
+      ...rows.map((p) => {
+        const parts = (p.reason || "").split(" · ");
+        const what = parts.shift() || "Point";
+        const detail = parts.join(" · ");
+        return el("div", { class: "spec-row" + (isPending && isPending(p) ? " pending" : "") }, [
+          el("span", { class: "spec-day", text: day(p.created_at) }),
+          el("span", { class: "spec-why" }, [
+            el("span", { text: what }),
+            detail ? el("small", { text: detail }) : null,
+            isPending && isPending(p) ? el("small", { class: "spec-pend", text: "Ikke vist for spillerne endnu" }) : null
+          ]),
+          el("b", { class: "spec-amt " + (p.amount < 0 ? "neg" : "pos"), text: (p.amount > 0 ? "+" : p.amount < 0 ? "−" : "") + Math.abs(p.amount) })
+        ]);
+      }),
+      rows.length ? el("div", { class: "spec-total" }, [el("span", { text: "I alt" }), el("b", { text: String(total) })]) : null
+    ]);
+  }
+
   function linkify(text) {
     const frag = document.createDocumentFragment();
     const s = String(text || "");
@@ -388,7 +413,7 @@
   })();
 
   // Ny version lagt op? Når databasen siger en anden version end den, telefonen kører, genindlæses appen (højst én gang pr. version)
-  const APP_VERSION = "2026-12-09a";
+  const APP_VERSION = "2026-12-11a";
   function checkVersion(v) {
     if (!v || v === APP_VERSION) return;
     const k = "hh_reload_" + v;
@@ -399,5 +424,5 @@
     location.reload();
   }
 
-  window.HH = { mentionSuggest, mediaBusy, isVideoUrl, answerMedia, readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
+  window.HH = { pointSpec, mentionSuggest, mediaBusy, isVideoUrl, answerMedia, readTakenAt, checkVersion, APP_VERSION, db, configured, el, clear, safeUrl, fmtTime, fmtDayTime, toast, uploadFile, watch, media, KIND_LABEL, linkify, youtubeEmbed, richText };
 })();
