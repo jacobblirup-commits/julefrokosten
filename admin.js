@@ -193,13 +193,17 @@
       const done = (q) => closedEff(q) && q.vote_state !== "open"
         && !(q.vote_enabled && !q.vote_state && q.vote_close_at && isFuture(q.vote_close_at))
         && !(q.target_player_id && !q.mission_result);
-      const openQs = qs.filter((q) => relEff(q) && !done(q));
-      const nextQs = qs.filter((q) => !relEff(q));
-      const doneQs = qs.filter((q) => relEff(q) && done(q)).reverse();
+      // Secret Missions står altid samlet og foldet ud, så masteren kan se og vurdere dem alle
+      const missionQs = qs.filter((q) => q.target_player_id);
+      const plainQs = qs.filter((q) => !q.target_player_id);
+      const openQs = plainQs.filter((q) => relEff(q) && !done(q));
+      const nextQs = plainQs.filter((q) => !relEff(q));
+      const doneQs = plainQs.filter((q) => relEff(q) && done(q)).reverse();
       const put = (q) => {
         if (editing && editing.type === "question" && editing.id === q.id) card.appendChild(questionForm(q));
         else card.appendChild(questionItem(q));
       };
+      if (missionQs.length) { card.appendChild(el("p", { class: "list-head", text: "🕵️ Secret Missions (" + missionQs.length + ")" })); missionQs.forEach(put); }
       if (openQs.length) { card.appendChild(el("p", { class: "list-head", text: "🟢 Åbne nu" })); openQs.forEach(put); }
       if (nextQs.length) { card.appendChild(el("p", { class: "list-head", text: "⏳ Kommende" })); nextQs.forEach(put); }
       if (doneQs.length) {
