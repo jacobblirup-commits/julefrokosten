@@ -985,6 +985,7 @@
   }
 
   const openSpec = new Set();
+  const openPlayers = new Set();
   function renderPoints() {
     // 1. Stillingen øverst med status for offentliggørelse
     const pendList = unpublished();
@@ -1007,7 +1008,10 @@
         ]));
     const pendBy = new Map();
     for (const p of pendList) pendBy.set(p.player_id, (pendBy.get(p.player_id) || 0) + p.amount);
-    const tt = totals().map((r) => ({ id: r.id, pts: r.pts, name: name(r.id) })).sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
+    const retiredIds = new Set(D.players.filter((p) => p.retired_at).map((p) => p.id));
+    const ttAll = totals().map((r) => ({ id: r.id, pts: r.pts, name: name(r.id) })).sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
+    const tt = ttAll.filter((r) => !retiredIds.has(r.id));
+    const ttOut = ttAll.filter((r) => retiredIds.has(r.id));
     const medals = ["🥇", "🥈", "🥉"];
     const mx = tt.length ? tt[0].pts : 0, mn = tt.length ? tt[tt.length - 1].pts : 0;
     const anyPts = tt.length > 1 && mn < mx;
@@ -1024,7 +1028,7 @@
         el("span", { class: "name" }, [
           r.name,
           isTop ? el("small", { class: "tag-line", text: "🏆 " + (((D.players.find((x) => x.id === r.id) || {}).leader_text) || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
-          last ? el("small", { class: "tag-line", text: (D.settingsMap || {}).last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
+          last ? el("small", { class: "tag-line", text: ((D.players.find((x) => x.id === r.id) || {}).last_text) || (D.settingsMap || {}).last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
         ]),
         pd ? el("span", { class: "pend-delta", text: (pd > 0 ? "+" : "") + pd + " ikke vist" }) : null,
         el("span", { class: "score", text: String(r.pts) }),
@@ -1036,6 +1040,24 @@
       }
     });
     main.appendChild(board);
+    if (ttOut.length) {
+      const at0 = parseTs(D.settingsMap.score_published_at) || 0;
+      main.appendChild(el("div", { class: "retired-box" }, [
+        el("div", { class: "retired-head", text: "🚑 Udgået" }),
+        el("ol", { class: "board retired" }, ttOut.flatMap((r) => {
+          const isOpen = openSpec.has(r.id);
+          const pd = pendBy.get(r.id) || 0;
+          const li = el("li", { class: "clickable" + (isOpen ? " open" : ""), onclick: () => { isOpen ? openSpec.delete(r.id) : openSpec.add(r.id); render(true); } }, [
+            el("span", { class: "rank", text: "✝️" }),
+            el("span", { class: "name", text: r.name }),
+            pd ? el("span", { class: "pend-delta", text: (pd > 0 ? "+" : "") + pd + " ikke vist" }) : null,
+            el("span", { class: "score", text: String(r.pts) }),
+            el("span", { class: "chev", text: isOpen ? "▴" : "▾" })
+          ]);
+          return isOpen ? [li, el("li", { class: "spec-li" }, [window.HH.pointSpec(D.points.filter((p) => p.player_id === r.id), (p) => Date.parse(p.created_at) > at0)])] : [li];
+        }))
+      ]));
+    }
     main.appendChild(el("p", { class: "sub", style: "text-align:center", text: "Tryk på et navn for at se specifikationen." }));
 
     // 2. Giv eller tag point (kompakt)
@@ -1313,20 +1335,34 @@
     ]));
 
     const pl = el("div", { class: "card" }, [el("h3", { text: "👥 Spillere" }),
-      el("p", { class: "sub", text: "👑 Teksten vises under navnet i stillingen, når spilleren ligger nummer 1." })]);
+      el("p", { class: "sub", text: "Tryk på et navn for at se og ændre indstillingerne." })]);
     for (const p of D.players) {
+      const isOpen = openPlayers.has(p.id);
+      const row = el("div", { class: "pl-row clickable" + (isOpen ? " open" : ""), onclick: () => { isOpen ? openPlayers.delete(p.id) : openPlayers.add(p.id); render(true); } }, [
+        el("span", { class: "grow pl-name" + (p.retired_at ? " out" : ""), text: p.name }),
+        p.leader_text ? el("span", { class: "pl-badge gold", text: "👑" }) : null,
+        p.last_text ? el("span", { class: "pl-badge brown", text: "💩" }) : null,
+        p.retired_at ? el("span", { class: "pl-badge out", text: "Udgået" }) : null,
+        el("span", { class: "chev", text: isOpen ? "▴" : "▾" })
+      ]);
+      pl.appendChild(row);
+      if (!isOpen) continue;
       const lt = el("input", { type: "text", maxlength: 120, value: p.leader_text || "", placeholder: "fx Vores allesammens SSP-medarbejder har taget tronen" });
-      pl.appendChild(el("div", { class: "item player-item" }, [
+      const bt = el("input", { type: "text", maxlength: 120, value: p.last_text || "", placeholder: (D.settingsMap || {}).last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" });
+      const out = el("input", { type: "checkbox", checked: !!p.retired_at });
+      pl.appendChild(el("div", { class: "pl-detail form" }, [
         el("div", { class: "row" }, [
-          el("div", { class: "grow" }, [el("b", { text: p.name }), el("div", { class: "sub", text: p.joined_at ? "Logget ind " + fmtDayTime(p.joined_at) : "Ikke logget ind endnu" })]),
-          p.joined_at ? el("button", { class: "btn small ghost", text: "Nulstil", onclick: () => {
+          el("div", { class: "grow sub", text: p.joined_at ? "Logget ind " + fmtDayTime(p.joined_at) : "Ikke logget ind endnu" }),
+          p.joined_at ? el("button", { class: "btn small ghost", text: "Nulstil login", onclick: () => {
             if (confirm("Nulstil " + p.name + "? Telefonen glemmer navnet, og navnet kan vælges igen. Point bevares.")) act("admin_reset_player", { p_id: p.id }, "Nulstillet");
           } }) : null
         ]),
-        el("div", { class: "row leader-row" }, [
-          el("span", { text: "👑" }), el("div", { class: "grow" }, [lt]),
-          el("button", { class: "btn small", text: "Gem", onclick: () => act("admin_set_leader_text", { p_id: p.id, p_text: lt.value }, "Gemt for " + p.name.split(" ")[0]) })
-        ])
+        field("👑 Tekst under navnet, når han fører", lt),
+        field("💩 Tekst under navnet, når han er bundskraber", bt, "Tom = den fælles bundskraber-tekst."),
+        el("label", { class: "chk" }, [out, " 🚑 Udgået"]),
+        el("div", { class: "sub", text: "Står i en grå boks under bundskraberen og får ikke −1 for manglende bidrag." }),
+        el("div", { class: "row" }, [el("div", { class: "grow" }),
+          el("button", { class: "btn small", text: "Gem", onclick: () => act("admin_set_player", { p_id: p.id, p_leader_text: lt.value, p_last_text: bt.value, p_retired: out.checked }, "Gemt for " + p.name.split(" ")[0]) })])
       ]));
     }
     const newName = el("input", { type: "text", placeholder: "Nyt navn" });

@@ -244,7 +244,7 @@
     try {
       const [st, pl, ms, sp, rd, qs, an, pt, ph, vd] = await Promise.all([
         db.from("settings").select("key,value"),
-        db.from("players").select("id,name,joined_at,leader_text").order("name"),
+        db.from("players").select("id,name,joined_at,leader_text,last_text,retired_at").order("name"),
         db.from("messages").select("id,body,media_url,media_type,created_at,player_id").order("created_at", { ascending: false }).limit(100),
         db.from("stops").select("id,sort,time_label,title,teaser,address").order("sort").order("id"),
         db.from("rounds").select("id,sort,title,intro").order("sort").order("id"),
@@ -1073,7 +1073,10 @@
     const at = S.settings.score_published_at;
     const atT = (() => { if (!at) return NaN; let t = Date.parse(at); if (isNaN(t)) t = Date.parse(String(at).replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00")); return t; })();
     main.appendChild(el("p", { class: "page-sub", text: S.points.length && !isNaN(atT) ? "Opdateret " + fmtDayTime(new Date(atT).toISOString()) + " · masteren offentliggør nye point undervejs" : "Stillingen offentliggøres af masteren, aka Jacob, undervejs..." }));
-    const rows = totals();
+    const retired = new Set(S.players.filter((p) => p.retired_at).map((p) => p.id));
+    const allRows = totals();
+    const rows = allRows.filter((r) => !retired.has(r.id));
+    const outRows = allRows.filter((r) => retired.has(r.id));
     const medals = ["🥇", "🥈", "🥉"];
     let rank = 0, prev = null;
     const board = el("ol", { class: "board" });
@@ -1092,7 +1095,7 @@
         el("span", { class: "name" }, [
           r.name,
           isTop ? el("small", { class: "tag-line", text: "🏆 " + (((S.players.find((x) => x.id === r.id) || {}).leader_text) || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
-          last ? el("small", { class: "tag-line", text: S.settings.last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
+          last ? el("small", { class: "tag-line", text: ((S.players.find((x) => x.id === r.id) || {}).last_text) || S.settings.last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
         ]),
         el("span", { class: "score", text: String(r.pts) }),
         el("span", { class: "chev", text: isOpen ? "▴" : "▾" })
@@ -1100,6 +1103,19 @@
       if (isOpen) board.appendChild(el("li", { class: "spec-li" }, [window.HH.pointSpec(S.points.filter((p) => p.player_id === r.id))]));
     });
     main.appendChild(board);
+    if (outRows.length) main.appendChild(el("div", { class: "retired-box" }, [
+      el("div", { class: "retired-head", text: "🚑 Udgået" }),
+      el("ol", { class: "board retired" }, outRows.flatMap((r) => {
+        const isOpen = openSpec.has(r.id);
+        const li = el("li", { class: (r.id === me ? "me " : "") + "clickable" + (isOpen ? " open" : ""), onclick: () => { isOpen ? openSpec.delete(r.id) : openSpec.add(r.id); render(); } }, [
+          el("span", { class: "rank", text: "✝️" }),
+          el("span", { class: "name", text: r.name }),
+          el("span", { class: "score", text: String(r.pts) }),
+          el("span", { class: "chev", text: isOpen ? "▴" : "▾" })
+        ]);
+        return isOpen ? [li, el("li", { class: "spec-li" }, [window.HH.pointSpec(S.points.filter((p) => p.player_id === r.id))])] : [li];
+      }))
+    ]));
     main.appendChild(el("p", { class: "small muted center", text: "Tryk på et navn for at se, hvordan pointene er fordelt." }));
     if (S.points.length) {
       main.appendChild(el("h3", { text: "Seneste point" }));

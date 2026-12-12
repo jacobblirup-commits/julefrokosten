@@ -542,3 +542,17 @@ img.media, .grid img { cursor: zoom-in; }
 .spec-empty { opacity: .6; }
 .map-btn { display: inline-block; margin-top: 8px; text-decoration: none; }
 .map-link { display: block; font-size: 13px; margin: 4px 0; color: var(--red); text-decoration: none; }
+.retired-box { margin: 14px 0 4px; background: #ece9e3; border-radius: 14px; padding: 10px 10px 4px; }
+.retired-head { font-size: 13px; font-weight: 800; color: #6b6458; margin: 0 4px 6px; }
+.board.retired li { background: #f7f5f0; color: #6b6458; box-shadow: none; }
+.board.retired .name { text-decoration: line-through; }
+.board.retired .score { font-size: 18px; }
+.pl-row { display: flex; align-items: center; gap: 8px; padding: 11px 2px; border-bottom: 1px solid rgba(0,0,0,.08); cursor: pointer; }
+.pl-row .pl-name { font-weight: 600; }
+.pl-row .pl-name.out { text-decoration: line-through; opacity: .6; }
+.pl-badge { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.pl-badge.gold { background: #fff3c4; }
+.pl-badge.brown { background: #efe4d8; }
+.pl-badge.out { background: #f4dede; color: #8a2b2b; }
+.pl-detail { background: #f6f3ec; border-radius: 12px; padding: 12px; margin: 6px 0 10px; }
+.pl-row .pl-name { flex: 1; }
