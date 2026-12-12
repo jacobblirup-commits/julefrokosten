@@ -1043,12 +1043,12 @@
     if (ttOut.length) {
       const at0 = parseTs(D.settingsMap.score_published_at) || 0;
       main.appendChild(el("div", { class: "retired-box" }, [
-        el("div", { class: "retired-head", text: "🚑 Udgået" }),
+        el("div", { class: "retired-head", text: "🦠 Udgået" }),
         el("ol", { class: "board retired" }, ttOut.flatMap((r) => {
           const isOpen = openSpec.has(r.id);
           const pd = pendBy.get(r.id) || 0;
           const li = el("li", { class: "clickable" + (isOpen ? " open" : ""), onclick: () => { isOpen ? openSpec.delete(r.id) : openSpec.add(r.id); render(true); } }, [
-            el("span", { class: "rank", text: "✝️" }),
+            el("span", { class: "rank", text: "🦠" }),
             el("span", { class: "name", text: r.name }),
             pd ? el("span", { class: "pend-delta", text: (pd > 0 ? "+" : "") + pd + " ikke vist" }) : null,
             el("span", { class: "score", text: String(r.pts) }),
@@ -1339,13 +1339,20 @@
 
     const pl = el("div", { class: "card" }, [el("h3", { text: "👥 Spillere" }),
       el("p", { class: "sub", text: "Tryk på et navn for at se og ændre indstillingerne." })]);
+    const standing = totals().filter((r) => !D.players.some((x) => x.id === r.id && x.retired_at));
+    const stMax = standing.length ? Math.max(...standing.map((r) => r.pts)) : 0;
+    const stMin = standing.length ? Math.min(...standing.map((r) => r.pts)) : 0;
+    const stAny = standing.length > 1 && stMin < stMax;
+    const ptsOf = new Map(standing.map((r) => [r.id, r.pts]));
     for (const p of D.players) {
       const isOpen = openPlayers.has(p.id);
+      const isLead = stAny && !p.retired_at && ptsOf.get(p.id) === stMax;
+      const isLast = stAny && !p.retired_at && ptsOf.get(p.id) === stMin;
       const row = el("div", { class: "pl-row clickable" + (isOpen ? " open" : ""), onclick: () => { isOpen ? openPlayers.delete(p.id) : openPlayers.add(p.id); render(true); } }, [
         el("span", { class: "grow pl-name" + (p.retired_at ? " out" : ""), text: p.name }),
-        p.leader_text ? el("span", { class: "pl-badge gold", text: "👑" }) : null,
-        p.last_text ? el("span", { class: "pl-badge brown", text: "💩" }) : null,
-        p.retired_at ? el("span", { class: "pl-badge out", text: "Udgået" }) : null,
+        isLead ? el("span", { class: "pl-badge gold", text: "👑" }) : null,
+        isLast ? el("span", { class: "pl-badge brown", text: "💩" }) : null,
+        p.retired_at ? el("span", { class: "pl-badge out", text: "🦠" }) : null,
         el("span", { class: "chev", text: isOpen ? "▴" : "▾" })
       ]);
       pl.appendChild(row);
@@ -1362,7 +1369,7 @@
         ]),
         field("👑 Tekst under navnet, når han fører", lt, "Tom = standardteksten for førstepladsen."),
         field("💩 Tekst under navnet, når han er bundskraber", bt, "Tom = den fælles bundskraber-tekst."),
-        el("label", { class: "chk" }, [out, " 🚑 Udgået"]),
+        el("label", { class: "chk" }, [out, " 🦠 Udgået"]),
         el("div", { class: "sub", text: "Står i en grå boks under bundskraberen og får ikke −1 for manglende bidrag." }),
         el("div", { class: "row" }, [el("div", { class: "grow" }),
           el("button", { class: "btn small", text: "Gem", onclick: () => act("admin_set_player", { p_id: p.id, p_leader_text: lt.value, p_last_text: bt.value, p_retired: out.checked }, "Gemt for " + p.name.split(" ")[0]) })])

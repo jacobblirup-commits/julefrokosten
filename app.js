@@ -1104,11 +1104,11 @@
     });
     main.appendChild(board);
     if (outRows.length) main.appendChild(el("div", { class: "retired-box" }, [
-      el("div", { class: "retired-head", text: "🚑 Udgået" }),
+      el("div", { class: "retired-head", text: "🦠 Udgået" }),
       el("ol", { class: "board retired" }, outRows.flatMap((r) => {
         const isOpen = openSpec.has(r.id);
         const li = el("li", { class: (r.id === me ? "me " : "") + "clickable" + (isOpen ? " open" : ""), onclick: () => { isOpen ? openSpec.delete(r.id) : openSpec.add(r.id); render(); } }, [
-          el("span", { class: "rank", text: "✝️" }),
+          el("span", { class: "rank", text: "🦠" }),
           el("span", { class: "name", text: r.name }),
           el("span", { class: "score", text: String(r.pts) }),
           el("span", { class: "chev", text: isOpen ? "▴" : "▾" })
