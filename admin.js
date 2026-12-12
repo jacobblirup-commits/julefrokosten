@@ -1027,7 +1027,7 @@
         el("span", { class: "rank", text: isTop ? "👑" : last ? "💩" : medals[rank] || String(rank + 1) }),
         el("span", { class: "name" }, [
           r.name,
-          isTop ? el("small", { class: "tag-line", text: "🏆 " + (((D.players.find((x) => x.id === r.id) || {}).leader_text) || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
+          isTop ? el("small", { class: "tag-line", text: "🏆 " + (((D.players.find((x) => x.id === r.id) || {}).leader_text) || (D.settingsMap || {}).first_title || firstTitles[(r.id || 0) % firstTitles.length]) }) : null,
           last ? el("small", { class: "tag-line", text: ((D.players.find((x) => x.id === r.id) || {}).last_text) || (D.settingsMap || {}).last_title || "Bundskraber – det er fandme noget lort at ligge her 🪠" }) : null
         ]),
         pd ? el("span", { class: "pend-delta", text: (pd > 0 ? "+" : "") + pd + " ikke vist" }) : null,
@@ -1310,6 +1310,7 @@
       start_at: el("input", { type: "datetime-local", value: toLocalInput(S.start_at) }),
       meet_text: el("input", { type: "text", value: S.meet_text || "" }),
       bring_text: el("textarea", { rows: 2 }),
+      first_title: el("input", { type: "text", value: S.first_title || "", placeholder: "Førerens trone" }),
       last_title: el("input", { type: "text", value: S.last_title || "" })
     };
     inputs.bring_text.value = S.bring_text || "";
@@ -1319,7 +1320,8 @@
       field("Nedtælling til", inputs.start_at),
       field("Mødested-tekst", inputs.meet_text),
       field("Medbring-tekst", inputs.bring_text),
-      field("💩 Tekst under sidstepladsen i stillingen", inputs.last_title),
+      field("👑 Standard tekst under førstepladsen i stillingen", inputs.first_title, "Bruges, når spilleren ikke har sin egen tekst."),
+      field("💩 Standard tekst under sidstepladsen i stillingen", inputs.last_title, "Bruges, når spilleren ikke har sin egen tekst."),
       el("button", { class: "btn", text: "Gem", onclick: async () => {
         const start = fromLocalInput(inputs.start_at.value);
         if (!start) return toast("Vælg dato og tid for nedtællingen", "bad");
@@ -1328,6 +1330,7 @@
           await rpc("admin_set_setting", { p_key: "start_at", p_value: start });
           await rpc("admin_set_setting", { p_key: "meet_text", p_value: inputs.meet_text.value.trim() });
           await rpc("admin_set_setting", { p_key: "bring_text", p_value: inputs.bring_text.value.trim() });
+          await rpc("admin_set_setting", { p_key: "first_title", p_value: inputs.first_title.value.trim() });
           await rpc("admin_set_setting", { p_key: "last_title", p_value: inputs.last_title.value.trim() });
           toast("Gemt"); load(true);
         } catch (e) { /* */ }
@@ -1357,7 +1360,7 @@
             if (confirm("Nulstil " + p.name + "? Telefonen glemmer navnet, og navnet kan vælges igen. Point bevares.")) act("admin_reset_player", { p_id: p.id }, "Nulstillet");
           } }) : null
         ]),
-        field("👑 Tekst under navnet, når han fører", lt),
+        field("👑 Tekst under navnet, når han fører", lt, "Tom = standardteksten for førstepladsen."),
         field("💩 Tekst under navnet, når han er bundskraber", bt, "Tom = den fælles bundskraber-tekst."),
         el("label", { class: "chk" }, [out, " 🚑 Udgået"]),
         el("div", { class: "sub", text: "Står i en grå boks under bundskraberen og får ikke −1 for manglende bidrag." }),
